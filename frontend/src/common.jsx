@@ -1,0 +1,106 @@
+import React, { useContext, createContext } from "react";
+import { Mic, Volume2 } from "lucide-react";
+export const Context = createContext(),
+  useApp = () => useContext(Context);
+export async function api(path, body) {
+  let r = await fetch(
+    "/api/" + path,
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: {
+            "X-Study": "1",
+            ...(body instanceof FormData
+              ? {}
+              : { "Content-Type": "application/json" }),
+          },
+          body: body instanceof FormData ? body : JSON.stringify(body),
+        },
+  );
+  let data = await r.json().catch(() => null);
+  if (!r.ok)
+    throw Error(
+      typeof data?.detail === "string"
+        ? data.detail
+        : "Check your inputs and connection, then try again.",
+    );
+  return data;
+}
+export const modes = ["Simple English", "Academic English", "Kannada"];
+export function speak(t) {
+  if (!window.speechSynthesis) return alert("Speech unavailable here.");
+  speechSynthesis.cancel();
+  let a = new SpeechSynthesisUtterance(t);
+  a.lang = /[ಅ-೯]/.test(t) ? "kn-IN" : "en-IN";
+  a.rate = Number(document.body.dataset.speed || 1);
+  speechSynthesis.speak(a);
+}
+export function Read({ text }) {
+  return (
+    <button onClick={() => speak(text)}>
+      <Volume2 />
+      Read aloud
+    </button>
+  );
+}
+export function MicButton({ set, kn = false, title = "Dictate" }) {
+  return (
+    <button
+      onClick={() => {
+        let S = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!S) return alert("Speech recognition unavailable. Try Chrome.");
+        let r = new S();
+        r.lang = kn ? "kn-IN" : "en-IN";
+        r.onresult = (e) => set(e.results[0][0].transcript);
+        r.onerror = () => alert("Check microphone access or try again.");
+        r.start();
+      }}
+    >
+      <Mic />
+      {title}
+    </button>
+  );
+}
+export function Select({ label, value, set, options }) {
+  return (
+    <label>
+      {label}
+      <select value={value ?? ""} onChange={(e) => set(e.target.value)}>
+        {options.map((i) => (
+          <option key={i}>{i}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export const date = (n) =>
+  new Date(n * 1000).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+export const percent = (p) => Math.round(p * 100) + "%";
+export function Source({ n }) {
+  let { d, go } = useApp();
+  return d.pdf ? (
+    <a
+      target="_blank"
+      rel="noreferrer"
+      href={"/api/doc/" + d.id + "/file/0#page=" + n}
+    >
+      Page {n} ↗
+    </a>
+  ) : (
+    <button
+      onClick={() =>
+        go(
+          "study",
+          d.concepts.find((t) => t.page === n),
+        )
+      }
+    >
+      Page {n}
+    </button>
+  );
+}

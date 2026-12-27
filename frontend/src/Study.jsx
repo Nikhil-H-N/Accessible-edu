@@ -1,0 +1,623 @@
+import React, { useEffect, useState, useRef } from "react";
+import { ReactFlow, Background, Controls } from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import {
+  useApp,
+  Source,
+  Read,
+  MicButton,
+  modes,
+  Select,
+  speak,
+} from "./common";
+export function Topics() {
+  let { d, t, go } = useApp();
+  return (
+    <label>
+      Current topic
+      <select
+        value={t.id}
+        onChange={(e) =>
+          go(
+            location.pathname.slice(1),
+            d.concepts.find((x) => x.id === +e.target.value),
+          )
+        }
+      >
+        {d.concepts.map((x) => (
+          <option value={x.id} key={x.id}>
+            p. {x.page} · {x.title}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+function Pdf({ n }) {
+  let ref = useRef(),
+    { d } = useApp();
+  useEffect(() => {
+    let stop = false,
+      task;
+    async function draw() {
+      let pdf = await import("pdfjs-dist"),
+        worker = await import("pdfjs-dist/build/pdf.worker.min.mjs?url");
+      pdf.GlobalWorkerOptions.workerSrc = worker.default;
+      task = pdf.getDocument("/api/doc/" + d.id + "/file/0");
+      let page = await (await task.promise).getPage(n);
+      if (stop) return;
+      let viewport = page.getViewport({
+          scale: 1200 / page.getViewport({ scale: 1 }).width,
+        }),
+        canvas = ref.current;
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      await page.render({ canvasContext: canvas.getContext("2d"), viewport })
+        .promise;
+    }
+    draw().catch(() => {});
+    return () => {
+      stop = true;
+      task?.destroy();
+    };
+  }, [n]);
+  return <canvas aria-label={"Original page " + n} ref={ref} />;
+}
+export function Study({ tutor = false }) {
+  let { d, t, act, mode, M, run, go, busy } = useApp(),
+    [q, Q] = useState(""),
+    [pdf, P] = useState(false),
+    [left, L] = useState(!tutor),
+    [right, R] = useState(true),
+    [selection, S] = useState("");
+  let p = d.pages.find((x) => x.num === t.page),
+    history = d.messages.filter((a) => a.topic === t.id),
+    terms = d.terms.filter((a) => a.page === t.page),
+    ask = (question, role = "teach") =>
+      run(async () => {
+        await act(role, { question, visual: question.includes("diagram") });
+        Q("");
+      });
+  let parts = [p.body];
+  for (let term of terms)
+    parts = parts.flatMap((x) =>
+      typeof x === "string"
+        ? x.split(term.word).flatMap((s, i) => (i ? [term, s] : [s]))
+        : x,
+    );
+  return (
+    <>
+      <div className="row">
+        <Topics />
+        <button onClick={() => L(!left)}>
+          {left ? "Hide" : "Show"} chapters
+        </button>
+        <button onClick={() => R(!right)}>
+          {right ? "Focus reading" : "Show tutor"}
+        </button>
+      </div>
+      <div className="panels">
+        {left && (
+          <article className="toc">
+            <h3>Contents</h3>
+            {d.concepts.map((x) => (
+              <button
+                className={x.id === t.id ? "active" : ""}
+                key={x.id}
+                onClick={() => go(tutor ? "tutor" : "study", x)}
+              >
+                {x.page} · {x.title}
+              </button>
+            ))}
+          </article>
+        )}
+        {(!tutor || !right) && (
+          <article className="reader">
+            <div className="row">
+              <Source n={p.num} />
+              {d.pdf && (
+                <button onClick={() => P(!pdf)}>
+                  {pdf ? "Reading mode" : "View PDF"}
+                </button>
+              )}
+              <Read text={p.body} />
+              <button onClick={() => run(() => act("save", { page: p.num }))}>
+                Bookmark
+              </button>
+            </div>
+            {pdf ? (
+              <Pdf n={p.num} />
+            ) : (
+              <div
+                className="prose"
+                onMouseUp={() => S(window.getSelection().toString())}
+              >
+                {parts.map((x, i) =>
+                  typeof x === "string" ? (
+                    x
+                  ) : (
+                    <button
+                      className="term"
+                      key={i}
+                      onClick={() => {
+                        R(true);
+                        ask("Define " + x.word);
+                      }}
+                    >
+                      {x.word}
+                    </button>
+                  ),
+                )}
+              </div>
+            )}
+            {selection && (
+              <button
+                onClick={() => {
+                  R(true);
+                  ask("Explain " + selection);
+                }}
+              >
+                Explain selection
+              </button>
+            )}
+          </article>
+        )}
+        {right && (
+          <article className="chat">
+            <small>PERSONAL TUTOR</small>
+            <h3>{t.title}</h3>
+            <p>{t.next}</p>
+            {history.map(({ id, info: x }) => (
+              <section className="message" key={id}>
+                <b>{x.question}</b>
+                <p className="prose" lang={x.mode === "Kannada" ? "kn" : "en"}>
+                  {x.explanation}
+                </p>
+                {x.pages.map((n) => (
+                  <Source key={n} n={n} />
+                ))}
+                <div className="row">
+                  <Read text={x.explanation} />
+                  <button
+                    onClick={() => run(() => act("save", { message: id }))}
+                  >
+                    {d.saved.some((a) => a.info.message === id)
+                      ? "Saved"
+                      : "Save"}
+                  </button>
+                  <button onClick={() => ask(x.question)}>Regenerate</button>
+                </div>
+                <button onClick={() => Q(x.follow_up)}>{x.follow_up}</button>
+              </section>
+            ))}
+            <Select label="Explanation" options={modes} value={mode} set={M} />
+            <div className="row">
+              {[
+                "Explain this concept",
+                "Simplify",
+                "Indian analogy",
+                "Worked example",
+                "Draw a text diagram",
+                "Mathematical explanation",
+                "Step by step",
+                "Application",
+                "Ask me a question",
+              ].map((x) => (
+                <button key={x} disabled={busy} onClick={() => ask(x)}>
+                  {x}
+                </button>
+              ))}
+            </div>
+            <textarea
+              aria-label="Ask your tutor"
+              placeholder="What would you like to understand?"
+              value={q}
+              onChange={(e) => Q(e.target.value)}
+            />
+            <div className="row">
+              <MicButton set={Q} kn={mode === "Kannada"} />
+              <button
+                className="primary"
+                disabled={!q.trim() || busy}
+                onClick={() => ask(q)}
+              >
+                Ask tutor
+              </button>
+              <button onClick={() => go("quiz")}>Practise</button>
+              <button onClick={() => go("settings")}>Memory settings</button>
+            </div>
+          </article>
+        )}
+      </div>
+    </>
+  );
+}
+export function Glossary() {
+  let { d, go, act, run } = useApp(),
+    [q, Q] = useState(""),
+    [filter, F] = useState("All"),
+    [selected, S] = useState(),
+    [show, H] = useState(false);
+  let vocab = (a) => d.vocabulary.find((v) => v.term === a.id)?.info || {},
+    items = d.terms
+      .filter(
+        (a) =>
+          a.word.toLowerCase().includes(q.toLowerCase()) &&
+          (filter === "All" ||
+            (filter === "Weak" && vocab(a).views >= 2 && !vocab(a).Mastered) ||
+            vocab(a)[filter]),
+      )
+      .sort((a, b) => a.word.localeCompare(b.word)),
+    a = items.find((x) => x.id === selected) || items[0];
+  let save = (x, b) => run(() => act("vocab", { term: x.id, ...b }));
+  return (
+    <>
+      <div className="row">
+        <input
+          aria-label="Search glossary"
+          placeholder="Search terms"
+          value={q}
+          onChange={(e) => Q(e.target.value)}
+        />
+        <Select
+          label="Vocabulary"
+          options={["All", "Saved", "Weak", "Mastered"]}
+          value={filter}
+          set={F}
+        />
+      </div>
+      <div className="row">
+        {[...new Set(d.terms.map((x) => x.word[0].toUpperCase()))]
+          .sort()
+          .map((l) => (
+            <button key={l} onClick={() => Q(l)}>
+              {l}
+            </button>
+          ))}
+      </div>
+      {a ? (
+        <div className="pair">
+          <article>
+            {items.map((x) => (
+              <button
+                className={x === a ? "active" : ""}
+                key={x.id}
+                onClick={() => {
+                  S(x.id);
+                  H(false);
+                  save(x, {});
+                }}
+              >
+                {x.word}
+                {vocab(x).Mastered ? " ✓" : ""}
+              </button>
+            ))}
+          </article>
+          <article className="yellow">
+            <small>FLASHCARD</small>
+            <h2>{a.word}</h2>
+            <Read text={a.word} />
+            <button onClick={() => H(!show)}>Flip card</button>
+            {show && (
+              <p>
+                {d.pages
+                  .find((p) => p.num === a.page)
+                  .body.split(/[.\n]/)
+                  .find((x) => x.includes(a.word)) ||
+                  "Review the original page."}
+              </p>
+            )}
+            <Source n={a.page} />
+            <div className="row">
+              {["Saved", "Mastered"].map((k) => (
+                <button key={k} onClick={() => save(a, { [k]: !vocab(a)[k] })}>
+                  {vocab(a)[k] ? "✓ " : ""}
+                  {k}
+                </button>
+              ))}
+              {["English", "Kannada"].map((m) => (
+                <button
+                  key={m}
+                  onClick={() =>
+                    run(async () => {
+                      let t = d.concepts.find((x) => x.page === a.page);
+                      await act("teach", {
+                        topic: t.id,
+                        question:
+                          "Simple and formal definition, example and related ideas for " +
+                          a.word,
+                        mode: m,
+                      });
+                      go("tutor", t);
+                    })
+                  }
+                >
+                  {m} definition
+                </button>
+              ))}
+              <button
+                onClick={() =>
+                  go(
+                    "quiz",
+                    d.concepts.find((x) => x.page === a.page),
+                  )
+                }
+              >
+                Practise topic
+              </button>
+            </div>
+          </article>
+        </div>
+      ) : (
+        <p>No matching terms.</p>
+      )}
+    </>
+  );
+}
+export function Graph({ nodes, edges, select }) {
+  return (
+    <div style={{ height: 340, background: "#f1f6ff" }}>
+      <ReactFlow
+        fitView
+        nodes={nodes.map(([id, label, color], i) => ({
+          id: String(id),
+          position: {
+            x: (i % 3) * 230,
+            y: Math.floor(i / 3) * 130 + (i % 3) * 35,
+          },
+          data: { label },
+          style: { background: color || "white", color: "#13294b" },
+        }))}
+        edges={edges.map(([a, b, label], i) => ({
+          id: String(i),
+          source: String(a),
+          target: String(b),
+          label,
+          markerEnd: { type: "arrowclosed" },
+        }))}
+        onNodeClick={(_, n) => select(n.id)}
+      >
+        <Background />
+        <Controls />
+      </ReactFlow>
+    </div>
+  );
+}
+export function Visual() {
+  let { d, t, act, run, go } = useApp(),
+    [i, I] = useState(0),
+    [z, Z] = useState(1),
+    [res, A] = useState(),
+    [end, E] = useState(""),
+    [q, Q] = useState("");
+  let pic = d.diagrams.find(
+      (a) => d.concepts.find((c) => c.id === a.topic)?.page === t.page,
+    ),
+    x = pic?.info,
+    n = x?.nodes[i],
+    names = x?.nodes.map((a) => a.label) || [],
+    p = d.pages.find((a) => a.num === t.page);
+  return (
+    <>
+      <Topics />
+      <div className="pair">
+        <article>
+          <div className="row">
+            <Source n={t.page} />
+            <button onClick={() => Z(Math.min(4, z + 0.5))}>Zoom in</button>
+            <button onClick={() => Z(1)}>Reset</button>
+          </div>
+          <div style={{ overflow: "auto", maxHeight: 620 }}>
+            {p.visual && (
+              <img
+                alt={x?.description || "Source page, visual unconfirmed"}
+                style={{ width: z * 100 + "%", maxWidth: "none" }}
+                src={"/api/doc/" + d.id + "/file/" + t.page}
+              />
+            )}
+          </div>
+        </article>
+        <article>
+          {x ? (
+            <>
+              <p>{x.description}</p>
+              <Read text={x.description} />
+              {x.observations.map((o, k) => (
+                <p key={k}>{o}</p>
+              ))}
+              {n && (
+                <>
+                  <Graph
+                    nodes={names.map((a) => [
+                      a,
+                      a,
+                      n.label === a ? "#ffd573" : "white",
+                    ])}
+                    edges={x.edges.map((e) => [
+                      e.source,
+                      e.target,
+                      e.relationship,
+                    ])}
+                    select={(a) => I(names.indexOf(a))}
+                  />
+                  <h3>{n.label}</h3>
+                  <p>{n.detail}</p>
+                  <Read text={n.detail} />
+                  <button
+                    onClick={() => I((i + names.length - 1) % names.length)}
+                  >
+                    Previous
+                  </button>
+                  <button onClick={() => I((i + 1) % names.length)}>
+                    Next component
+                  </button>
+                  <Select
+                    label="Destination"
+                    options={names}
+                    value={end || names[0]}
+                    set={E}
+                  />
+                  {[false, true].map((remove) => (
+                    <button
+                      key={String(remove)}
+                      onClick={() =>
+                        run(async () =>
+                          A(
+                            await act(
+                              "graph",
+                              {
+                                diagram: pic.id,
+                                start: n.label,
+                                end: end || names[0],
+                                remove,
+                              },
+                              false,
+                            ),
+                          ),
+                        )
+                      }
+                    >
+                      {remove
+                        ? "Simulate edge removal"
+                        : "Shortest path and BFS"}
+                    </button>
+                  ))}
+                  {res && (
+                    <>
+                      <p>Neighbours · {res.neighbours.join(", ")}</p>
+                      <p>Path · {res.path.join(" → ") || "None"}</p>
+                      {res.steps.map((a) => (
+                        <p key={a.node}>
+                          {a.node} · Queue [{a.queue.join(", ")}]
+                        </p>
+                      ))}
+                    </>
+                  )}
+                </>
+              )}
+            </>
+          ) : (
+            <p>
+              No diagram confirmed on this page. For vision analysis, use a
+              clear image with Gemini enabled.
+            </p>
+          )}
+          <input
+            aria-label="Diagram question"
+            placeholder="Ask about the diagram"
+            value={q}
+            onChange={(e) => Q(e.target.value)}
+          />
+          <button
+            onClick={() =>
+              run(async () => {
+                await act("teach", {
+                  question: q || "Describe the diagram if clearly visible",
+                  visual: true,
+                });
+                go("tutor");
+              })
+            }
+          >
+            Analyse diagram
+          </button>
+        </article>
+      </div>
+    </>
+  );
+}
+export function Videos() {
+  let { d, t, run, act, mode, M } = useApp(),
+    [selected, S] = useState(),
+    [stamp, A] = useState(),
+    [later, L] = useState(false);
+  let items = d.videos
+      .filter(
+        (a) =>
+          a.topic === t.id &&
+          (!later || d.saved.some((v) => v.info.video === a.info.id)),
+      )
+      .reverse(),
+    v = selected || items[0]?.info;
+  return (
+    <>
+      <div className="row">
+        <Topics />
+        <Select
+          label="Language"
+          options={["Simple English", "Kannada"]}
+          value={mode}
+          set={M}
+        />
+        <button className="primary" onClick={() => run(() => act("videos"))}>
+          Find video lessons
+        </button>
+        <button onClick={() => L(!later)}>
+          {later ? "All lessons" : "Watch later"}
+        </button>
+      </div>
+      {v ? (
+        <article>
+          <iframe
+            title={v.title}
+            width="100%"
+            style={{ aspectRatio: "16/9", maxHeight: 450 }}
+            src={
+              "https://www.youtube-nocookie.com/embed/" +
+              v.id +
+              "?start=" +
+              (stamp?.start || 0)
+            }
+            allowFullScreen
+          />
+          <h3>{v.title}</h3>
+          <button onClick={() => run(() => act("save", { video: v.id }))}>
+            Save for later
+          </button>
+          <label>
+            Match your captions
+            <input
+              type="file"
+              accept=".vtt,.srt"
+              onChange={(e) => {
+                let f = e.target.files[0];
+                if (f)
+                  run(async () =>
+                    A(await act("stamp", { text: await f.text() }, false)),
+                  );
+              }}
+            />
+          </label>
+          {stamp && (
+            <p>
+              {stamp.start}s · {stamp.text}
+            </p>
+          )}
+        </article>
+      ) : (
+        <article>
+          <h3>{t.title}</h3>
+          <p>
+            Search YouTube for lectures on this topic. Add your own captions to
+            jump to a matching passage.
+          </p>
+        </article>
+      )}
+      <div className="gridbooks">
+        {items.map(({ id, info: a }) => (
+          <button
+            key={id}
+            className="stack"
+            onClick={() => {
+              S(a);
+              A(null);
+            }}
+          >
+            <img src={a.image} alt="" />
+            {a.title} · {a.channel} · {a.duration} · {a.language}
+          </button>
+        ))}
+      </div>
+    </>
+  );
+}

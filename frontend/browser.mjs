@@ -1,0 +1,117 @@
+import { chromium } from "playwright";
+import { mkdirSync } from "node:fs";
+import assert from "node:assert/strict";
+let browser = await chromium.launch({ channel: "chrome", headless: true });
+try {
+  let p = await browser.newPage({ viewport: { width: 1440, height: 960 } });
+  let url = process.env.TEST_URL || "http://127.0.0.1:8739";
+  let errors = [];
+  p.on("pageerror", (e) => {
+    errors.push(e.message);
+    console.log(e.message);
+  });
+  p.on("dialog", (d) => d.accept());
+  p.setDefaultTimeout(9000);
+  mkdirSync("../screenshots", { recursive: true });
+  let shot = async (name) => {
+    await p.waitForTimeout(450);
+    await p.evaluate(() => document.fonts.ready);
+    await p.screenshot({
+      path: "../screenshots/" + name + ".png",
+      fullPage: true,
+    });
+    if (
+      await p.evaluate(
+        () => document.documentElement.scrollWidth > innerWidth + 2,
+      )
+    )
+      errors.push("Overflow " + name);
+    console.log(name);
+  };
+  let button = (name) =>
+    p.getByRole("button", { name, exact: true }).first().click();
+  await p.goto(url);
+  await p.waitForSelector("h1");
+  await shot("landing");
+  for (let width of [390, 820]) {
+    await p.setViewportSize({ width, height: 900 });
+    await shot("landing-" + width);
+  }
+  await p.setViewportSize({ width: 1440, height: 960 });
+  await p.goto(url + "/signin");
+  await p.waitForSelector("form");
+  await shot("signin");
+  await p.goto(url + "/signup");
+  await p.waitForSelector("form");
+  await shot("signup");
+  await p.fill("[name=name]", "Ananya Rao");
+  await p.fill("[name=email]", "demo" + Date.now() + "@example.org");
+  await p.fill("[name=password]", crypto.randomUUID());
+  await button("Create account");
+  await p.waitForSelector("progress");
+  await shot("welcome");
+  for (let i = 0; i < 4; i++) await button("Continue");
+  await button("Save and continue");
+  await p.waitForSelector(".drop");
+  await shot("dashboard-first");
+  await p.locator('a[href="/upload"]').click();
+  await shot("upload");
+  await p.setInputFiles("input[type=file]", "../sample.pdf");
+  await p.fill('input[placeholder*="Computer"]', "Computer Networks");
+  await button("Upload and analyse");
+  await p.waitForSelector("details", { timeout: 40000 });
+  await shot("overview");
+  let go = async (name) => {
+    await p.locator('aside a[href="/' + name + '"]').click();
+    await shot(name);
+  };
+  await go("quiz");
+  await button("Start assessment");
+  await p.waitForSelector(".option");
+  await shot("question");
+  for (let i = 0; i < 3; i++) {
+    let question = await p.locator(".paper h3").innerText();
+    let choices = await p.locator(".option").allTextContents();
+    let source =
+      "Networks divide messages into smaller packets. Each packet travels through routers to reach its destination. Packets carry addresses that identify the destination. Congestion occurs when incoming traffic exceeds available capacity. Routers store waiting packets in buffers. A full buffer can cause packet loss.";
+    let match = choices.findIndex((c) =>
+      source.includes(question.replace("____", c.slice(3))),
+    );
+    await p
+      .locator(".option")
+      .nth(i === 2 ? (match + 1) % 4 : Math.max(match, 0))
+      .click();
+    if (i < 2) await button("Next question");
+  }
+  await button("Submit assessment");
+  await p.waitForSelector(".ring");
+  await shot("results");
+  for (let n of [
+    "dashboard",
+    "library",
+    "study",
+    "tutor",
+    "diagram",
+    "glossary",
+    "videos",
+    "coach",
+    "revision",
+    "gaps",
+    "progress",
+    "profile",
+    "accessibility",
+    "settings",
+  ])
+    await go(n);
+  for (let width of [390, 820]) {
+    await p.setViewportSize({ width, height: 900 });
+    for (let n of ["study", "dashboard", "progress", "quiz"]) {
+      await p.goto(url + "/" + n);
+      await p.waitForSelector(".workspace article");
+      await shot(n + "-" + width);
+    }
+  }
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

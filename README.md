@@ -1,0 +1,86 @@
+# Accessible education · GHCI hackathon
+
+A student workspace for reading undergraduate materials, practising recall and improving written answers. “Study space” is a descriptive UI label. The product has no assigned brand.
+
+## Windows 11 quick start
+
+Extract the complete ZIP to a short writable folder. Install 64-bit Python 3.11–3.13 with python on PATH. Double-click **configure-gemini.cmd**, paste your Gemini API key at the hidden prompt and press Enter. Double-click **start.cmd**. The first launch needs internet for Python dependencies. Open http://127.0.0.1:8739 once Uvicorn starts. Keep the console open and press Ctrl+C there to stop. Node is only needed for rebuilding or browser tests.
+
+PowerShell equivalent from the extracted project root
+
+```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+python configure.py
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe serve.py
+```
+
+## Switching an existing installation to Gemini
+
+Stop any older copy running on port 8739 before starting this version. Back up the old folder. If moving to a fresh extraction, copy your existing backend/.env, backend/education.db and backend/uploads together while the server is stopped. Keep the same database URL and SECRET_KEY. Do not copy old virtual environments. The configuration helper writes the Gemini key locally, creates a random session secret if empty, and preserves other settings. Old provider keys are ignored and can be removed from your local file.
+
+The startup script installs google-genai and migrates the database. Existing documents retain their history. Search uses keywords until you open **My library → Overview → Index with Gemini** to rebuild a document's embeddings. This sends its extracted text to Google. Upload a new copy only if you also want Gemini to repeat outline extraction or vision analysis.
+
+## Configuration
+
+The defaults are GEMINI_MODEL=gemini-3.5-flash-lite and GEMINI_EMBEDDING_MODEL=gemini-embedding-2. Choose models available to your project with structured multimodal responses and text embeddings respectively. See [Google's model list](https://ai.google.dev/gemini-api/docs/models), [structured output guide](https://ai.google.dev/gemini-api/docs/generate-content/structured-output) and [embedding guide](https://ai.google.dev/gemini-api/docs/embeddings). A value set in the shell takes priority over the corresponding .env entry.
+
+For manual setup, skip the configuration helper.
+
+If backend/.env is missing, copy backend/.env.example to backend/.env and edit it locally. Never commit secrets. Configure GEMINI_API_KEY for structured document analysis, semantic embeddings, vision, teaching, translation, question generation and grading. Configure YOUTUBE_API_KEY with Data API v3 enabled for video discovery. Restart after changing credentials or model names. Use a random private SECRET_KEY to bind existing opaque sessions to the installation. For the bundled local server set FRONTEND_URL to http://127.0.0.1:8739. The template also supports Vite on localhost:5173.
+
+Without keys the server supports accounts, text-based material, keyword practice, reading and progress. There is no offline web app. Install Tesseract on PATH for local OCR or use configured vision. Browser speech requires compatible voices and microphone permissions. AI calls can incur costs and send document text, page images, selected profile fields and learning history to Google Gemini. Video search sends subject and topic to YouTube. Use only materials and data you have permission to process. Start with a short PDF as analysis can make multiple requests per page.
+
+SQLite is the default. For PostgreSQL provision the vector extension first and use a postgresql+psycopg:// connection URL. Run migrations on the chosen database. Local uploads are under backend/uploads. Run from the backend directory. Do not expose this development server publicly.
+
+## Demonstration
+
+1. Try the landing page language switch and reading controls. Register a temporary account and select your learning goals.
+2. Upload sample.pdf as Computer Networks. Inspect the extracted chapter headings and source pages. With credentials, allow time for structured analysis.
+3. Take a three-question assessment and inspect the answer evidence, estimated mastery and study plan. Repeat checks before discussing possible gaps.
+4. Open a topic in Study workspace. Switch to the original PDF. With AI enabled request an analogy, explicitly select Kannada, check cited pages and save a response.
+5. In Exam coach generate a five-mark prompt. Submit a short draft, review the separate dimensions and rewrite. Upload a separate clear labelled diagram to demonstrate vision and graph traversal. Use authorised VTT or SRT captions for video matching.
+6. Review the revision queue, sign out and sign back in. Use Settings to clear history per document or My library to delete a document.
+
+## Development and verification
+
+With Node installed, in a separate PowerShell window from the root
+
+```powershell
+Set-Location frontend
+npm.cmd ci
+npm.cmd run build
+npm.cmd run dev
+```
+
+The Vite proxy targets the packaged backend on 8739. For browser tests run the packaged server on a disposable database with both API keys empty, then run npm.cmd test in frontend. Requires installed Chrome. The test creates a temporary student, uploads sample.pdf and writes screenshots. Backend tests run from backend with .\.venv\Scripts\python.exe -m pytest -q. See REPORT.md for coverage and limitations.
+
+## Mastery model
+
+Initial untrained BKT probabilities are 0.20 prior mastery, 0.15 learning, 0.25 guess and 0.10 slip. Each scored response updates the posterior then applies the learning transition. Misses are due immediately. Correct recall intervals grow with streak and mastery and decrease with cumulative errors. The model is a study aid and has no validated predictive accuracy.
+
+From backend run python -m training.fit consented.csv inside the activated environment. Supply student,concept,timestamp,correct,consent columns with pseudonymous student IDs, sortable timestamps, binary outcomes and explicit boolean consent. Use only authorised histories with multiple students. The script filters consent, holds out whole students, fits by log loss and persists parameters.json plus a database record. Run python -m training.fit consented.csv --evaluate to measure held-out sequential predictions and a training-mean baseline. No training dataset is bundled.
+
+## Architecture
+
+```mermaid
+flowchart TD
+ UI[React • Router • Tailwind • PDF.js • React Flow • Recharts] --> API[FastAPI and opaque cookie sessions]
+ UI --> Speech[Browser speech and accessibility]
+ API --> DB[(SQLAlchemy • SQLite or PostgreSQL)]
+ API --> Upload[Validated uploads and page previews]
+ Upload --> Parse[PyMuPDF • python-pptx • OCR]
+ Parse --> Index[Chunks • BM25 • embeddings]
+ Index --> DB
+ API --> Agent[Teaching and assessment orchestration]
+ Agent --> Index
+ Agent --> AI[Google Gemini structured responses and vision]
+ Agent --> Graph[NetworkX graph algorithms]
+ Agent --> BKT[Bayesian tracing and revision]
+ BKT --> DB
+ API --> Video[YouTube search and caption matching]
+```
+
+See [implementation report](REPORT.md) and [screenshots](screenshots/).

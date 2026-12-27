@@ -1,0 +1,11 @@
+backend/.venv/
+backend/.env
+backend/uploads/
+*.db
+*.db-*
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+parameters.json
+*.csv
