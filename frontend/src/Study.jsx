@@ -8,6 +8,7 @@ import {
   MicButton,
   modes,
   Select,
+  MaterialSelect,
   speak,
 } from "./common";
 export function Topics() {
@@ -61,7 +62,11 @@ function Pdf({ n }) {
       task?.destroy();
     };
   }, [n]);
-  return <canvas aria-label={"Original page " + n} ref={ref} />;
+  return (
+    <div className="pdf-wrap">
+      <canvas aria-label={"Original page " + n} ref={ref} />
+    </div>
+  );
 }
 export function Study({ tutor = false }) {
   let { d, t, act, mode, M, run, go, busy } = useApp(),
@@ -87,14 +92,19 @@ export function Study({ tutor = false }) {
     );
   return (
     <>
-      <div className="row">
-        <Topics />
-        <button onClick={() => L(!left)}>
-          {left ? "Hide" : "Show"} chapters
-        </button>
-        <button onClick={() => R(!right)}>
-          {right ? "Focus reading" : "Show tutor"}
-        </button>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <Topics />
+        </div>
+        <div className="toolbar-actions">
+          <button onClick={() => L(!left)}>
+            {left ? "Hide" : "Show"} chapters
+          </button>
+          <button onClick={() => R(!right)}>
+            {right ? "Focus reading" : "Show tutor"}
+          </button>
+        </div>
       </div>
       <div className="panels">
         {left && (
@@ -190,8 +200,26 @@ export function Study({ tutor = false }) {
                 <button onClick={() => Q(x.follow_up)}>{x.follow_up}</button>
               </section>
             ))}
-            <Select label="Explanation" options={modes} value={mode} set={M} />
-            <div className="row">
+            <div className="mode-row">
+              <small>EXPLANATION MODE</small>
+              <div
+                className="segmented"
+                role="group"
+                aria-label="Explanation mode"
+              >
+                {modes.map((m) => (
+                  <button
+                    type="button"
+                    key={m}
+                    className={mode === m ? "active" : ""}
+                    onClick={() => M(m)}
+                  >
+                    {m}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="chip-row">
               {[
                 "Explain this concept",
                 "Simplify",
@@ -214,17 +242,21 @@ export function Study({ tutor = false }) {
               value={q}
               onChange={(e) => Q(e.target.value)}
             />
-            <div className="row">
-              <MicButton set={Q} kn={mode === "Kannada"} />
-              <button
-                className="primary"
-                disabled={!q.trim() || busy}
-                onClick={() => ask(q)}
-              >
-                Ask tutor
-              </button>
-              <button onClick={() => go("quiz")}>Practise</button>
-              <button onClick={() => go("settings")}>Memory settings</button>
+            <div className="composer-actions">
+              <div className="row">
+                <MicButton set={Q} kn={mode === "Kannada"} />
+                <button
+                  className="primary"
+                  disabled={!q.trim() || busy}
+                  onClick={() => ask(q)}
+                >
+                  Ask tutor
+                </button>
+              </div>
+              <div className="row">
+                <button onClick={() => go("quiz")}>Practise</button>
+                <button onClick={() => go("settings")}>Memory settings</button>
+              </div>
             </div>
           </article>
         )}
@@ -235,6 +267,7 @@ export function Study({ tutor = false }) {
 export function Glossary() {
   let { d, go, act, run } = useApp(),
     [q, Q] = useState(""),
+    [letter, L] = useState(""),
     [filter, F] = useState("All"),
     [selected, S] = useState(),
     [show, H] = useState(false);
@@ -243,6 +276,8 @@ export function Glossary() {
       .filter(
         (a) =>
           a.word.toLowerCase().includes(q.toLowerCase()) &&
+          (!letter ||
+            a.word.trim().toLowerCase().startsWith(letter.toLowerCase())) &&
           (filter === "All" ||
             (filter === "Weak" && vocab(a).views >= 2 && !vocab(a).Mastered) ||
             vocab(a)[filter]),
@@ -252,25 +287,35 @@ export function Glossary() {
   let save = (x, b) => run(() => act("vocab", { term: x.id, ...b }));
   return (
     <>
-      <div className="row">
-        <input
-          aria-label="Search glossary"
-          placeholder="Search terms"
-          value={q}
-          onChange={(e) => Q(e.target.value)}
-        />
-        <Select
-          label="Vocabulary"
-          options={["All", "Saved", "Weak", "Mastered"]}
-          value={filter}
-          set={F}
-        />
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <label>
+            Search terms
+            <input
+              aria-label="Search glossary"
+              placeholder="Search terms"
+              value={q}
+              onChange={(e) => Q(e.target.value)}
+            />
+          </label>
+          <Select
+            label="Vocabulary"
+            options={["All", "Saved", "Weak", "Mastered"]}
+            value={filter}
+            set={F}
+          />
+        </div>
       </div>
-      <div className="row">
+      <div className="chip-row">
         {[...new Set(d.terms.map((x) => x.word[0].toUpperCase()))]
           .sort()
           .map((l) => (
-            <button key={l} onClick={() => Q(l)}>
+            <button
+              className={letter === l ? "active" : ""}
+              key={l}
+              onClick={() => L(letter === l ? "" : l)}
+            >
               {l}
             </button>
           ))}
@@ -278,26 +323,31 @@ export function Glossary() {
       {a ? (
         <div className="pair">
           <article>
-            {items.map((x) => (
-              <button
-                className={x === a ? "active" : ""}
-                key={x.id}
-                onClick={() => {
-                  S(x.id);
-                  H(false);
-                  save(x, {});
-                }}
-              >
-                {x.word}
-                {vocab(x).Mastered ? " ✓" : ""}
-              </button>
-            ))}
+            <div className="chip-row">
+              {items.map((x) => (
+                <button
+                  className={x === a ? "active" : ""}
+                  key={x.id}
+                  onClick={() => {
+                    S(x.id);
+                    H(false);
+                    save(x, {});
+                  }}
+                >
+                  {x.word}
+                  {vocab(x).Mastered ? " ✓" : ""}
+                </button>
+              ))}
+            </div>
           </article>
           <article className="yellow">
             <small>FLASHCARD</small>
             <h2>{a.word}</h2>
-            <Read text={a.word} />
-            <button onClick={() => H(!show)}>Flip card</button>
+            <div className="row">
+              <Read text={a.word} />
+              <button onClick={() => H(!show)}>Flip card</button>
+              <Source n={a.page} />
+            </div>
             {show && (
               <p>
                 {d.pages
@@ -307,7 +357,6 @@ export function Glossary() {
                   "Review the original page."}
               </p>
             )}
-            <Source n={a.page} />
             <div className="row">
               {["Saved", "Mastered"].map((k) => (
                 <button key={k} onClick={() => save(a, { [k]: !vocab(a)[k] })}>
@@ -399,7 +448,12 @@ export function Visual() {
     p = d.pages.find((a) => a.num === t.page);
   return (
     <>
-      <Topics />
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <Topics />
+        </div>
+      </div>
       <div className="pair">
         <article>
           <div className="row">
@@ -541,20 +595,25 @@ export function Videos() {
     v = selected || items[0]?.info;
   return (
     <>
-      <div className="row">
-        <Topics />
-        <Select
-          label="Language"
-          options={["Simple English", "Kannada"]}
-          value={mode}
-          set={M}
-        />
-        <button className="primary" onClick={() => run(() => act("videos"))}>
-          Find video lessons
-        </button>
-        <button onClick={() => L(!later)}>
-          {later ? "All lessons" : "Watch later"}
-        </button>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <Topics />
+          <Select
+            label="Language"
+            options={["Simple English", "Kannada"]}
+            value={mode}
+            set={M}
+          />
+        </div>
+        <div className="toolbar-actions">
+          <button className="primary" onClick={() => run(() => act("videos"))}>
+            Find video lessons
+          </button>
+          <button onClick={() => L(!later)}>
+            {later ? "All lessons" : "Watch later"}
+          </button>
+        </div>
       </div>
       {v ? (
         <article>

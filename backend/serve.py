@@ -1,7 +1,13 @@
+import logging, os
 from app.main import app
 from fastapi.responses import FileResponse
 from pathlib import Path
 import uvicorn
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+)
 
 root = (Path(__file__).parent.parent / "frontend" / "dist").resolve()
 
@@ -17,4 +23,4 @@ def frontend(path: str):
 
 
 if __name__ == "__main__":
-    uvicorn.run(app, host="127.0.0.1", port=8739)
+    uvicorn.run(app, host=os.getenv("HOST", "127.0.0.1"), port=8739)

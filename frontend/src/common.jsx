@@ -28,8 +28,9 @@ export async function api(path, body) {
   return data;
 }
 export const modes = ["Simple English", "Academic English", "Kannada"];
-export function speak(t) {
-  if (!window.speechSynthesis) return alert("Speech unavailable here.");
+export function speak(t, notify) {
+  if (!window.speechSynthesis)
+    return notify ? notify("Speech unavailable here.") : undefined;
   speechSynthesis.cancel();
   let a = new SpeechSynthesisUtterance(t);
   a.lang = /[ಅ-೯]/.test(t) ? "kn-IN" : "en-IN";
@@ -37,23 +38,26 @@ export function speak(t) {
   speechSynthesis.speak(a);
 }
 export function Read({ text }) {
+  let app = useApp();
   return (
-    <button onClick={() => speak(text)}>
+    <button onClick={() => speak(text, app?.notify)}>
       <Volume2 />
       Read aloud
     </button>
   );
 }
 export function MicButton({ set, kn = false, title = "Dictate" }) {
+  let app = useApp();
   return (
     <button
       onClick={() => {
         let S = window.SpeechRecognition || window.webkitSpeechRecognition;
-        if (!S) return alert("Speech recognition unavailable. Try Chrome.");
+        if (!S)
+          return app?.notify?.("Speech recognition unavailable. Try Chrome.");
         let r = new S();
         r.lang = kn ? "kn-IN" : "en-IN";
         r.onresult = (e) => set(e.results[0][0].transcript);
-        r.onerror = () => alert("Check microphone access or try again.");
+        r.onerror = () => app?.notify?.("Check microphone access or try again.");
         r.start();
       }}
     >
@@ -69,6 +73,22 @@ export function Select({ label, value, set, options }) {
       <select value={value ?? ""} onChange={(e) => set(e.target.value)}>
         {options.map((i) => (
           <option key={i}>{i}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+export function MaterialSelect() {
+  let { d, user, run, load } = useApp();
+  if (!d || !user?.docs?.length) return null;
+  return (
+    <label>
+      Study material
+      <select value={d.id} onChange={(e) => run(() => load(+e.target.value))}>
+        {user.docs.map((x) => (
+          <option value={x.id} key={x.id}>
+            {x.title}
+          </option>
         ))}
       </select>
     </label>

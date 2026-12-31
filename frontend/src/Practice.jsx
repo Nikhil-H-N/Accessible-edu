@@ -15,6 +15,7 @@ import {
   Read,
   Source,
   Select,
+  MaterialSelect,
   MicButton,
   date,
   modes,
@@ -51,6 +52,7 @@ export function Assessment() {
     [answers, A] = useState({}),
     [i, I] = useState(0),
     [flags, F] = useState({}),
+    [confirming, CF] = useState(false),
     [result, R] = useState();
   function start(topic, kind, language) {
     run(async () => {
@@ -58,6 +60,7 @@ export function Assessment() {
         "quiz",
         {
           ...config,
+          mode,
           ...(kind
             ? {
                 kind,
@@ -74,10 +77,12 @@ export function Assessment() {
       A({});
       I(0);
       F({});
+      CF(false);
       R(null);
     });
   }
   function submit() {
+    CF(false);
     run(async () => {
       let x = await act("submit", { id: quiz.id, answers });
       R(x);
@@ -98,8 +103,10 @@ export function Assessment() {
               correct
             </h2>
             {previous && <p>Previous assessment · {previous.info.score}%</p>}
-            <Read text={"Score " + score + " percent"} />
-            <button onClick={() => R(null)}>New assessment</button>
+            <div className="row">
+              <Read text={"Score " + score + " percent"} />
+              <button onClick={() => R(null)}>New assessment</button>
+            </div>
           </div>
           <div
             className="ring"
@@ -202,8 +209,10 @@ export function Assessment() {
           ))}
         </div>
         <h3>{a.question}</h3>
-        <Read text={[a.question, ...a.options].join(". ")} />
-        <Source n={a.page} />
+        <div className="row">
+          <Read text={[a.question, ...a.options].join(". ")} />
+          <Source n={a.page} />
+        </div>
         {a.options.map((o, k) => (
           <button
             key={k}
@@ -224,33 +233,49 @@ export function Assessment() {
           {i < count - 1 && (
             <button onClick={() => I(i + 1)}>Next question</button>
           )}
-          <button
-            disabled={busy}
-            className="primary"
-            onClick={() =>
-              confirm(
-                "Submit assessment? Skipped questions count as incorrect.",
-              ) && submit()
-            }
-          >
-            Submit assessment
-          </button>
+          {confirming ? (
+            <>
+              <span role="alert">
+                {count - Object.keys(answers).length} unanswered — submit anyway?
+              </span>
+              <button disabled={busy} className="primary" onClick={submit}>
+                Confirm submit
+              </button>
+              <button onClick={() => CF(false)}>Keep answering</button>
+            </>
+          ) : (
+            <button
+              disabled={busy}
+              className="primary"
+              onClick={() =>
+                Object.keys(answers).length < count ? CF(true) : submit()
+              }
+            >
+              Submit assessment
+            </button>
+          )}
         </div>
       </article>
     );
   }
   return (
-    <article className="paper">
-      <small>{d.subject}</small>
-      <h3>{user.ai ? "Diagnostic assessment" : "Keyword practice"}</h3>
-      {!user.ai && (
-        <p>
-          Fill in missing words from the English source. AI diagnostics need a
-          Gemini key.
-        </p>
-      )}
-      <Topics />
-      <div className="pair">
+    <>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <Topics />
+        </div>
+      </div>
+      <article className="paper">
+        <small>{d.subject}</small>
+        <h3>{user.ai ? "Diagnostic assessment" : "Keyword practice"}</h3>
+        {!user.ai && (
+          <p>
+            Fill in missing words from the English source. AI diagnostics need a
+            Gemini key.
+          </p>
+        )}
+        <div className="pair">
         {[
           ["scope", "Coverage", ["Document", "Chapter", "Topic"]],
           ["count", "Questions", [1, 3, 5, 10]],
@@ -296,10 +321,11 @@ export function Assessment() {
         </button>
       ))}
     </article>
+    </>
   );
 }
 export function Coach() {
-  let { d, t, run, act, busy, mode } = useApp(),
+  let { d, t, run, act, busy, mode, notify } = useApp(),
     [marks, B] = useState(5),
     [kind, K] = useState("Descriptive"),
     [a, A] = useState(""),
@@ -311,36 +337,42 @@ export function Coach() {
       .filter((e) => e.info.prompt === question?.id && e.id < res?.id)
       .at(-1);
   return (
-    <article>
-      <Topics />
-      <div className="row">
-        <Select label="Marks" value={marks} set={B} options={[2, 5, 10]} />
-        <Select
-          label="Question type"
-          value={kind}
-          set={K}
-          options={["Descriptive", "Numerical", "Scenario"]}
-        />
-        <Select
-          label="Practice minutes"
-          value={minutes}
-          set={N}
-          options={[0, 5, 10, 20]}
-        />
-        <button
-          disabled={busy}
-          className="primary"
-          onClick={() =>
-            run(async () => {
-              Q(await act("prompt", { marks: +marks, kind }));
-              A("");
-              R(null);
-            })
-          }
-        >
-          Generate question
-        </button>
+    <>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+          <Topics />
+          <Select label="Marks" value={marks} set={B} options={[2, 5, 10]} />
+          <Select
+            label="Question type"
+            value={kind}
+            set={K}
+            options={["Descriptive", "Numerical", "Scenario"]}
+          />
+          <Select
+            label="Practice minutes"
+            value={minutes}
+            set={N}
+            options={[0, 5, 10, 20]}
+          />
+        </div>
+        <div className="toolbar-actions">
+          <button
+            disabled={busy}
+            className="primary"
+            onClick={() =>
+              run(async () => {
+                Q(await act("prompt", { marks: +marks, kind }));
+                A("");
+                R(null);
+              })
+            }
+          >
+            Generate question
+          </button>
+        </div>
       </div>
+      <article>
       {!question && (
         <section className="note">
           <h3>Write in your own words</h3>
@@ -360,7 +392,7 @@ export function Coach() {
                 <Timer
                   key={question.id}
                   minutes={minutes}
-                  done={() => alert("Time is up. Review and submit.")}
+                  done={() => notify("Time is up. Review and submit.")}
                 />
               )}
               <textarea
@@ -446,6 +478,7 @@ export function Coach() {
         </>
       )}
     </article>
+    </>
   );
 }
 export function Insights({ type }) {
@@ -460,6 +493,11 @@ export function Insights({ type }) {
   if (type === "gaps")
     return (
       <>
+        <div className="toolbar-card">
+          <div className="toolbar-fields">
+            <MaterialSelect />
+          </div>
+        </div>
         <article>
           <h3>Concept dependencies</h3>
           <p>
@@ -515,8 +553,14 @@ export function Insights({ type }) {
     );
   if (type === "revision")
     return (
-      <article>
-        <h3>Recall queue</h3>
+      <>
+        <div className="toolbar-card">
+          <div className="toolbar-fields">
+            <MaterialSelect />
+          </div>
+        </div>
+        <article>
+          <h3>Recall queue</h3>
         {!d.revision.length && (
           <p>Take a quiz to schedule your first review.</p>
         )}
@@ -542,9 +586,15 @@ export function Insights({ type }) {
           </button>
         </div>
       </article>
+      </>
     );
   return (
     <>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
+        </div>
+      </div>
       {!d.results.length ? (
         <article>
           <h3>Start tracking your learning</h3>
@@ -614,7 +664,7 @@ export function Insights({ type }) {
                   isAnimationActive={false}
                   maxBarSize={80}
                   dataKey="accuracy"
-                  fill="#176b52"
+                  fill="#284ed1"
                 />
               </BarChart>
             </ResponsiveContainer>

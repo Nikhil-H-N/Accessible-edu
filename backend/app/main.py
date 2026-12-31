@@ -402,7 +402,7 @@ def act(action: str, b: dict, d=Depends(owned), s=Depends(db)):
         locks = [
             r.word
             for r in rows(Term).filter_by(page=t.page)
-            if r.word in question + " " + t.title
+            if r.word.lower() in (question + " " + t.title).lower()
         ][:4]
         image = (
             preview(d, t.page).read_bytes()

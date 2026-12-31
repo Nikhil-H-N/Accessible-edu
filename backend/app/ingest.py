@@ -1,9 +1,15 @@
-import pymupdf as fitz, re, io, zipfile
+import pymupdf as fitz, re, io, zipfile, logging
+from collections import defaultdict
 from pathlib import Path
 from PIL import Image
 from fastapi import HTTPException
 from .db import *
 from .agents import ask, key, embed, embedding_model
+
+log = logging.getLogger(__name__)
+OUTLINE_BATCH_SIZE = 5
+MIN_IMAGE_AREA = 25000
+MIN_DRAWINGS = 25
 
 
 def png(img):
@@ -40,7 +46,7 @@ def preview(d, n):
     return Path(d.path).parent / f"{n}.png"
 
 
-def extract(d):
+def extract(d, skip_pages=()):
     path = Path(d.path)
     if path.suffix == ".pptx":
         from pptx import Presentation
@@ -49,6 +55,8 @@ def extract(d):
             if sum(x.file_size for x in z.infolist()) > 120000000:
                 raise ValueError()
         for n, slide in enumerate(Presentation(path).slides, 1):
+            if n in skip_pages:
+                continue
             blocks = []
             pictures = []
             for a in slide.shapes:
@@ -70,18 +78,41 @@ def extract(d):
         with fitz.open(path) as pdf:
             if pdf.needs_pass or len(pdf) > 300:
                 raise HTTPException(422, "Use an unlocked PDF of up to 300 pages.")
+            xref_pages = defaultdict(set)
+            for p in pdf:
+                for img in p.get_images(full=True):
+                    xref_pages[img[0]].add(p.number)
+            repeat_threshold = max(3, len(pdf) // 2)
+            repeated_xrefs = {
+                xref for xref, pgs in xref_pages.items() if len(pgs) >= repeat_threshold
+            }
             for p in pdf:
                 n = p.number + 1
+                if n in skip_pages:
+                    continue
                 blocks = p.get_text("blocks", sort=True)
                 body = "\n".join(b[4] for b in blocks if b[6] == 0)
-                visual = bool(p.get_images() or p.get_drawings())
+                page_images = p.get_images(full=True)
+                unique_large_img = False
+                for info in p.get_image_info(xrefs=True):
+                    xref = info.get("xref")
+                    if xref and xref in repeated_xrefs:
+                        continue
+                    bx0, by0, bx1, by1 = info["bbox"]
+                    if (bx1 - bx0) * (by1 - by0) >= MIN_IMAGE_AREA:
+                        unique_large_img = True
+                        break
+                has_vector_diagram = len(p.get_drawings()) >= MIN_DRAWINGS
+                visual = unique_large_img or has_vector_diagram
                 scale = 1400 / max(p.rect.width, p.rect.height)
                 raw = p.get_pixmap(matrix=fitz.Matrix(scale, scale)).tobytes("png")
                 preview(d, n).write_bytes(raw)
-                if not body.strip() and visual:
+                if not body.strip() and (page_images or p.get_drawings()):
                     body = ocr(raw)
                 yield n, body, blocks, visual
     else:
+        if 1 in skip_pages:
+            return
         raw = read_image(path.read_bytes())
         preview(d, 1).write_bytes(raw)
         yield 1, ocr(raw), [], True
@@ -97,7 +128,10 @@ def process(id):
 
         try:
             stage("Extracting content")
-            for n, body, layout, v in extract(d):
+            existing_pages = {
+                p.num for p in s.query(Page).filter_by(doc=id).all()
+            }
+            for n, body, layout, v in extract(d, skip_pages=existing_pages):
                 if n > 300 or len(body) > 150000:
                     raise ValueError()
                 add(s, Page, doc=id, num=n, body=body, layout=layout, visual=v)
@@ -109,59 +143,93 @@ def process(id):
                         chunk = chunk[1700:]
                 if chunk.strip():
                     add(s, Chunk, doc=id, page=n, body=chunk)
+                s.commit()
             if not s.query(Chunk).filter_by(doc=id).first():
                 raise ValueError()
             stage("Identifying concepts")
-            chapters = {}
-            topics = {}
+            chapters = {c.title: c.id for c in s.query(Chapter).filter_by(doc=id)}
+            topics = {t.title: t.id for t in s.query(Topic).filter_by(doc=id)}
+            covered_pages = {t.page for t in s.query(Topic).filter_by(doc=id)}
             pairs = []
-            terms = set()
-            for p in s.query(Page).filter_by(doc=id).order_by(Page.num):
-                lines = [l.strip() for l in p.body.splitlines() if l.strip()]
-                if not lines:
-                    continue
-                title = lines[0][:90]
-                o = (
-                    ask(
-                        "outline",
+            terms = {t.word for t in s.query(Term).filter_by(doc=id)}
+
+            def heuristic_outline(page_row):
+                lines = [l.strip() for l in page_row.body.splitlines() if l.strip()]
+                title = (lines[0][:90] if lines else f"Page {page_row.num}")
+                return dict(
+                    page=page_row.num,
+                    chapter=title,
+                    topics=[title],
+                    terms=re.findall(
+                        r"\b[A-Z][A-Za-z-]{2,}(?: [A-Z][a-z]+)*", page_row.body
+                    )[:10],
+                    prerequisites=[],
+                    visuals=[],
+                )
+
+            pending_pages = [
+                p
+                for p in s.query(Page).filter_by(doc=id).order_by(Page.num)
+                if p.num not in covered_pages and p.body.strip()
+            ]
+            for i in range(0, len(pending_pages), OUTLINE_BATCH_SIZE):
+                batch = pending_pages[i : i + OUTLINE_BATCH_SIZE]
+                if key():
+                    res = ask(
+                        "outline_batch",
                         dict(
-                            text=p.body[:12000],
+                            pages=[
+                                dict(page=p.num, text=p.body[:4000]) for p in batch
+                            ],
                             earlier=list(topics)[-40:],
                             subject=d.subject,
                         ),
                     )
-                    if key()
-                    else dict(
-                        chapter=title,
-                        topics=[title],
-                        terms=re.findall(
-                            r"\b[A-Z][A-Za-z-]{2,}(?: [A-Z][a-z]+)*", p.body
-                        )[:10],
-                        prerequisites=[],
-                    )
-                )
-                name = o["chapter"] or title
-                if name not in chapters:
-                    chapters[name] = add(s, Chapter, doc=id, title=name).id
-                for word in o["terms"]:
-                    if word and word not in terms:
-                        terms.add(word)
-                        add(s, Term, doc=id, word=word, page=p.num)
-                for label in o["topics"] or [title]:
-                    topics[label] = add(
-                        s,
-                        Topic,
-                        doc=id,
-                        chapter=chapters[name],
-                        page=p.num,
-                        title=label,
-                    ).id
-                pairs += o["prerequisites"]
+                    by_page = {
+                        item["page"]: item for item in res.get("pages", [])
+                    }
+                else:
+                    by_page = {}
+                for p in batch:
+                    lines = [l.strip() for l in p.body.splitlines() if l.strip()]
+                    title = lines[0][:90] if lines else f"Page {p.num}"
+                    o = by_page.get(p.num) or heuristic_outline(p)
+                    name = o["chapter"] or title
+                    if name not in chapters:
+                        chapters[name] = add(s, Chapter, doc=id, title=name).id
+                    for word in o["terms"]:
+                        if word and word not in terms:
+                            terms.add(word)
+                            add(s, Term, doc=id, word=word, page=p.num)
+                    for label in o["topics"] or [title]:
+                        topics[label] = add(
+                            s,
+                            Topic,
+                            doc=id,
+                            chapter=chapters[name],
+                            page=p.num,
+                            title=label,
+                        ).id
+                    pairs += o["prerequisites"]
+                s.commit()
             stage("Checking visual pages")
-            for p in s.query(Page).filter_by(doc=id, visual=True):
+            analyzed_topics = {
+                a.topic for a in s.query(Diagram).filter_by(doc=id)
+            }
+            for p in s.query(Page).filter_by(doc=id, visual=True).order_by(Page.num):
                 t = s.query(Topic).filter_by(doc=id, page=p.num).first()
-                if t and key():
-                    x = ask("diagram", {}, preview(d, p.num).read_bytes())
+                if t and key() and t.id not in analyzed_topics:
+                    try:
+                        x = ask("diagram", {}, preview(d, p.num).read_bytes())
+                    except HTTPException as ex:
+                        if ex.status_code == 502:
+                            log.warning(
+                                "Skipping diagram page=%d doc=%d due to validation failure",
+                                p.num,
+                                id,
+                            )
+                            continue
+                        raise
                     if x["clear"]:
                         a = add(s, Diagram, doc=id, topic=t.id, info=x)
                         for node in x["nodes"]:
@@ -173,20 +241,28 @@ def process(id):
                                 diagram=a.id,
                                 info=node,
                             )
+                    s.commit()
             stage("Building knowledge graph")
+            existing_edges = {
+                (e.src, e.dst) for e in s.query(Edge).filter_by(doc=id)
+            }
             for pair in pairs:
                 if (
                     len(pair) == 2
                     and all(i in topics for i in pair)
                     and pair[0] != pair[1]
+                    and (topics[pair[0]], topics[pair[1]]) not in existing_edges
                 ):
                     add(s, Edge, doc=id, src=topics[pair[0]], dst=topics[pair[1]])
+                    existing_edges.add((topics[pair[0]], topics[pair[1]]))
+            s.commit()
             stage("Preparing assessment index")
             if key():
                 index_document(s, d)
             stage("Ready")
         except Exception as e:
             s.rollback()
+            log.error("Ingestion failed doc=%d err=%s", id, e)
             if s.get(Doc, id):
                 stage(
                     "Error: "
@@ -202,6 +278,10 @@ def index_document(s, d):
     chunks = s.query(Chunk).filter_by(doc=d.id).order_by(Chunk.id).all()
     for i in range(0, len(chunks), 32):
         batch = chunks[i : i + 32]
+        if all(r.vector is not None for r in batch):
+            continue
         for r, v in zip(batch, embed([r.body for r in batch]), strict=True):
             r.vector = v
+        s.commit()
     d.embedding_model = embedding_model()
+    s.commit()

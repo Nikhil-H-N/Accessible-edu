@@ -9,9 +9,21 @@ def test_analysis_and_videos(monkeypatch):
     monkeypatch.setenv("YOUTUBE_API_KEY", "mock")
 
     def outline(role, b, *args):
-        assert role == "outline"
-        topic = b["text"].splitlines()[0]
-        return dict(chapter=topic, topics=[topic], terms=["Networks"], prerequisites=[])
+        assert role == "outline_batch"
+        pages = []
+        for item in b["pages"]:
+            topic = item["text"].splitlines()[0]
+            pages.append(
+                dict(
+                    page=item["page"],
+                    chapter=topic,
+                    topics=[topic],
+                    terms=["Networks"],
+                    prerequisites=[],
+                    visuals=[],
+                )
+            )
+        return dict(pages=pages)
 
     def embedding(texts, *, query=False):
         return [[1.0, 0.0] for x in texts]

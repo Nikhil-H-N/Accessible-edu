@@ -4,6 +4,12 @@ from .agents import ask, key, HTTPException, rank
 from .ml import trace
 
 
+_META_LINE_RE = re.compile(
+    r"\b(?:module|chapter|unit|section|slide|page)\s*(?:\d+|number|no\.?|#)\b|\btable\s+of\s+contents\b",
+    re.I,
+)
+
+
 def quiz(s, d, t, b):
     pool = s.query(Topic).filter_by(doc=d.id).all()
     targets = (
@@ -17,8 +23,10 @@ def quiz(s, d, t, b):
         ]
         if foundations:
             targets = foundations
+    mode = b.get("mode", "Simple English")
     if not key():
-        b["mode"] = "Simple English"
+        mode = "Simple English"
+        b["mode"] = mode
     targets.sort(key=lambda r: r.id != t.id)
     q = add(s, Quiz, doc=d.id, topic=t.id, info=b)
     out = []
@@ -27,19 +35,35 @@ def quiz(s, d, t, b):
         body = s.query(Page).filter_by(doc=d.id, num=a.page).one().body
         m = s.query(Master).filter_by(topic=a.id).first()
         if key():
+            locks = [
+                r.word
+                for r in s.query(Term).filter_by(doc=d.id, page=a.page).limit(6)
+            ]
             x = ask(
                 "quiz",
                 dict(
                     topic=a.title,
+                    mode=mode,
                     source=body[:11000],
                     settings=b,
                     mastery=m.info if m else {},
                     previous=[o["question"] for o in out],
-                    instruction="Adapt to mastery and avoid repeats. Use Kannada script for Kannada, keep terms in English.",
+                    instruction=(
+                        "Adapt to mastery and avoid repeats. "
+                        "Test actual concept understanding (definitions, how things work, protocols, comparisons, scenarios, cause/effect, or problem-solving). "
+                        "Never ask which module, chapter, unit, section, slide, or page number a topic belongs to, or any syllabus/table-of-contents numbering."
+                        + (
+                            " Write the question stem, all four answer options, and the explanation (reason) in Kannada script (ಕನ್ನಡ), keeping core English technical terms verbatim in English."
+                            if mode == "Kannada"
+                            else ""
+                        )
+                    ),
                 ),
+                locks=locks,
             )
         else:
-            sentences = [l for l in re.split(r"[.!?\n]", body) if len(l) > 22]
+            all_sentences = [l for l in re.split(r"[.!?\n]", body) if len(l) > 22]
+            sentences = [l for l in all_sentences if not _META_LINE_RE.search(l)] or all_sentences
             candidates = [
                 (l, w)
                 for l in sentences

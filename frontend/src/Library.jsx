@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   ArrowRight,
   UploadCloud,
@@ -6,15 +6,16 @@ import {
   Trash2,
   Pencil,
   BookOpen,
-  CheckCircle,
 } from "lucide-react";
 import { useApp, api, date, percent } from "./common";
 import { Art } from "./Public";
+let lastUploadedId = null;
 export function Upload() {
   let { run, refresh, d, go, busy } = useApp(),
     [file, F] = useState(),
     [subject, S] = useState(""),
-    [progress, P] = useState(0);
+    [progress, P] = useState(0),
+    [doneId, setDoneId] = useState(lastUploadedId);
   let pending = d && !d.concepts,
     stages = [
       "Uploaded",
@@ -44,10 +45,51 @@ export function Upload() {
             : reject(Error("Check file type and size."));
         r.send(form);
       });
+      lastUploadedId = x.id;
+      setDoneId(x.id);
       await refresh(x.id);
-      go("overview");
     });
   }
+  if (doneId && d?.id === doneId && d?.stage === "Ready")
+    return (
+      <article aria-live="polite">
+        <span className="badge ready">✓ Uploaded successfully</span>
+        <h3>{d.title}</h3>
+        <p>Your study material is ready.</p>
+        <div className="row">
+          <button
+            className="primary"
+            onClick={() => {
+              lastUploadedId = null;
+              setDoneId(null);
+              go("study");
+            }}
+          >
+            Start studying <ArrowRight />
+          </button>
+          <button
+            onClick={() => {
+              lastUploadedId = null;
+              setDoneId(null);
+              go("library");
+            }}
+          >
+            Go to My library
+          </button>
+          <button
+            onClick={() => {
+              lastUploadedId = null;
+              setDoneId(null);
+              F(null);
+              S("");
+              P(0);
+            }}
+          >
+            Upload another
+          </button>
+        </div>
+      </article>
+    );
   if (pending && !d.stage.startsWith("Error"))
     return (
       <article aria-live="polite">
@@ -77,6 +119,10 @@ export function Upload() {
         <UploadCloud size={48} />
         <h3>{file ? file.name : "Drop your study material here"}</h3>
         <p>PDF, PPTX, PNG or JPEG · up to 25 MB</p>
+        <small>
+          For best results, upload shorter documents (30 pages or fewer) or split
+          large textbooks by chapter.
+        </small>
         <input
           aria-label="Choose material"
           type="file"
@@ -104,7 +150,14 @@ export function Home({ library }) {
   let { user, d, t, go, run, load, refresh } = useApp(),
     [q, Q] = useState(""),
     [list, L] = useState(false),
-    [filter, F] = useState("All subjects");
+    [filter, F] = useState("All subjects"),
+    [delDoc, setDelDoc] = useState(null);
+  useEffect(() => {
+    if (!delDoc) return;
+    let onKey = (e) => e.key === "Escape" && setDelDoc(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [delDoc]);
   let docs = user.docs.filter(
     (x) =>
       x.title.toLowerCase().includes(q.toLowerCase()) &&
@@ -133,7 +186,7 @@ export function Home({ library }) {
       {!library && (
         <section className="welcome">
           <div>
-            <small>YOUR STUDY SPACE</small>
+            <small>VIDYABRIDGE AI</small>
             <h2>Hello, {user.name.split(" ")[0]}!</h2>
             <p>
               {user.profile["Learning goal"] ||
@@ -210,7 +263,13 @@ export function Home({ library }) {
                     {x.subject} · {date(x.at)}
                   </small>
                   <h3>{x.title}</h3>
-                  <p>{x.stage}</p>
+                  <span
+                    className={
+                      x.stage === "Ready" ? "badge ready" : "badge"
+                    }
+                  >
+                    {x.stage}
+                  </span>
                   <div className="row">
                     <button onClick={() => open(x, "overview")}>
                       Overview
@@ -238,10 +297,7 @@ export function Home({ library }) {
                     </button>
                     <button
                       aria-label="Delete"
-                      onClick={() =>
-                        confirm("Delete " + x.title + " and its history?") &&
-                        edit(x)
-                      }
+                      onClick={() => setDelDoc(x)}
                     >
                       <Trash2 />
                     </button>
@@ -286,6 +342,38 @@ export function Home({ library }) {
             </button>
           )}
         </article>
+      )}
+      {delDoc && (
+        <div className="modal-backdrop" onClick={() => setDelDoc(null)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-doc-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="delete-doc-title">Delete study material?</h3>
+            <p>
+              Delete "{delDoc.title}" and its history? This action cannot be
+              undone.
+            </p>
+            <div className="modal-actions">
+              <button autoFocus onClick={() => setDelDoc(null)}>
+                Cancel
+              </button>
+              <button
+                className="danger"
+                onClick={() => {
+                  let target = delDoc;
+                  setDelDoc(null);
+                  edit(target);
+                }}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
@@ -365,21 +453,25 @@ export function Overview() {
         {d.chapters.map((c) => (
           <details open key={c.id}>
             <summary>{c.title}</summary>
-            {d.concepts
-              .filter((a) => a.chapter === c.id)
-              .map((a) => (
-                <button key={a.id} onClick={() => go("study", a)}>
-                  p. {a.page} · {a.title}
-                </button>
-              ))}
+            <div className="row">
+              {d.concepts
+                .filter((a) => a.chapter === c.id)
+                .map((a) => (
+                  <button key={a.id} onClick={() => go("study", a)}>
+                    p. {a.page} · {a.title}
+                  </button>
+                ))}
+            </div>
           </details>
         ))}
         <h3>Key terms</h3>
-        {d.terms.map((a) => (
-          <button key={a.id} onClick={() => go("glossary")}>
-            {a.word}
-          </button>
-        ))}
+        <div className="row">
+          {d.terms.map((a) => (
+            <button key={a.id} onClick={() => go("glossary")}>
+              {a.word}
+            </button>
+          ))}
+        </div>
       </article>
     </>
   );

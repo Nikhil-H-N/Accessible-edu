@@ -7,12 +7,8 @@ import {
   Languages,
   Eye,
   EyeOff,
-  AudioLines,
-  ScanText,
   GraduationCap,
-  Check,
   Accessibility,
-  ArrowDown,
 } from "lucide-react";
 import { useApp, api, Read, modes } from "./common";
 export function Logo() {
@@ -21,7 +17,7 @@ export function Logo() {
       <span>
         <BookOpen strokeWidth={2.6} />
       </span>
-      Study space
+      VidyaBridge AI
     </Link>
   );
 }
@@ -35,7 +31,11 @@ export function PublicNav() {
         <a href="/#practice">Exam practice</a>
       </nav>
       <div className="row">
-        <button className="plain" onClick={access}>
+        <button
+          className="plain"
+          aria-label="Accessibility settings"
+          onClick={access}
+        >
           <Accessibility /> <span>Accessibility</span>
         </button>
         <Link to="/signin">Sign in</Link>
@@ -48,11 +48,30 @@ export function PublicNav() {
 }
 export function Art() {
   return (
-    <img
-      className="art"
-      src="/students.png"
-      alt="Two college students comparing notes at a laptop"
-    />
+    <div className="hero-card" aria-label="Example bilingual lesson preview">
+      <div className="hero-card-top">
+        <span>
+          <BookOpen /> Example lesson
+        </span>
+        <b>Computer Networks</b>
+      </div>
+      <div className="hero-card-body">
+        <div className="hero-card-icon">
+          <Languages />
+        </div>
+        <h3>What is a router?</h3>
+        <p lang="kn">
+          <strong>Router</strong> ಒಂದು ಜಾಲದಿಂದ ಇನ್ನೊಂದು ಜಾಲಕ್ಕೆ ಡೇಟಾ
+          ಪ್ಯಾಕೆಟ್‌ಗಳನ್ನು ಕಳುಹಿಸುತ್ತದೆ.
+        </p>
+        <div className="hero-card-divider" />
+        <small>ENGLISH DEFINITION</small>
+        <p>
+          A <strong>router</strong> forwards data packets between computer
+          networks.
+        </p>
+      </div>
+    </div>
   );
 }
 export function Landing() {
@@ -335,11 +354,16 @@ export function Profile({ wizard = false }) {
         ))}
         {wizard && i === 2 && <Controls />}
         {i === 4 &&
-          Object.entries(p).map(([k, v]) => (
-            <p key={k}>
-              {k} · {v}
-            </p>
-          ))}
+          Object.entries(p)
+            .filter(([k]) => k !== "done")
+            .map(([k, v]) => (
+              <p key={k}>
+                {k === "name" ? "Name" : k} ·{" "}
+                <span style={k === "name" ? { textTransform: "capitalize" } : undefined}>
+                  {v}
+                </span>
+              </p>
+            ))}
         <div className="row">
           {i > 0 && <button onClick={() => step(i - 1)}>Back</button>}
           {wizard && i < 4 ? (

@@ -28,7 +28,7 @@ import {
   X,
 } from "lucide-react";
 import { motion, MotionConfig } from "framer-motion";
-import { Context, api, MicButton, speak } from "./common";
+import { Context, api, MicButton, speak, MaterialSelect } from "./common";
 import { Logo, Landing, PublicNav, Auth, Profile, Controls } from "./Public";
 import { Home, Upload, Overview } from "./Library";
 import { Study, Glossary, Visual, Videos } from "./Study";
@@ -67,7 +67,14 @@ function App() {
     [prefs, P] = useState(JSON.parse(localStorage.prefs || "{}")),
     modal = useRef(),
     [tid, T] = useState(),
-    [mode, M] = useState("Simple English");
+    [mode, M] = useState("Simple English"),
+    [clearModal, setClearModal] = useState(false);
+  useEffect(() => {
+    if (!clearModal) return;
+    let onKey = (e) => e.key === "Escape" && setClearModal(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [clearModal]);
   let t =
     d?.concepts?.find((a) => a.id === tid) ||
     d?.concepts?.find((a) => a.id === d.current) ||
@@ -90,8 +97,14 @@ function App() {
   }
   async function refresh(id) {
     let u = await api("me");
+    let targetId =
+      id || u.docs.find((a) => a.id === d?.id)?.id || u.docs[0]?.id;
+    try {
+      await load(targetId);
+    } catch {
+      D(null);
+    }
     U(u);
-    await load(id || u.docs.find((a) => a.id === d?.id)?.id || u.docs[0]?.id);
     return u;
   }
   useEffect(() => {
@@ -117,7 +130,7 @@ function App() {
   }, [loc]);
   useEffect(() => {
     if (d && !d.concepts && !d.stage.startsWith("Error")) {
-      let id = setTimeout(() => run(() => refresh(d.id)), 1200);
+      let id = setTimeout(() => refresh(d.id).catch((e) => E(e.message)), 1200);
       return () => clearTimeout(id);
     }
   }, [d]);
@@ -211,6 +224,7 @@ function App() {
       change: P,
       mode,
       M,
+      notify: E,
     };
   let logout = () =>
     run(async () => {
@@ -251,17 +265,14 @@ function App() {
           Clear conversation history, results, vocabulary and activity for the
           selected material.
         </p>
-        {d && (
-          <button
-            onClick={() =>
-              confirm("Clear history for " + d.title + "?") &&
-              run(() => act("clear"))
-            }
-          >
-            Clear learning history
-          </button>
-        )}
-        <button onClick={logout}>Sign out</button>
+        <div className="row">
+          {d && (
+            <button onClick={() => setClearModal(true)}>
+              Clear learning history
+            </button>
+          )}
+          <button onClick={logout}>Sign out</button>
+        </div>
       </article>
     ),
   };
@@ -357,24 +368,26 @@ function App() {
               id="main"
               className="workspace"
             >
-              {page && page !== "dashboard" && <h2>{title}</h2>}
-              {(tools[page] || page === "settings") && d && (
-                <label>
-                  Study material
-                  <select
-                    value={d.id}
-                    onChange={(e) => run(() => load(+e.target.value))}
-                  >
-                    {user.docs.map((x) => (
-                      <option value={x.id} key={x.id}>
-                        {x.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              {page && page !== "dashboard" && !tools[page] && <h2>{title}</h2>}
+              {page === "settings" && d && (
+                <div className="toolbar-card">
+                  <div className="toolbar-fields">
+                    <MaterialSelect />
+                  </div>
+                </div>
               )}
               {views[page] ||
-                (tools[page] ? t ? tools[page] : <Upload /> : <Home />)}
+                (tools[page] ? (
+                  user.docs.length > 0 && !d ? (
+                    <article aria-busy="true">Loading study material…</article>
+                  ) : t ? (
+                    tools[page]
+                  ) : (
+                    <Upload />
+                  )
+                ) : (
+                  <Home />
+                ))}
             </motion.main>
           </div>
         </div>
@@ -388,7 +401,42 @@ function App() {
         <Controls />
         <button onClick={() => speechSynthesis.cancel()}>Stop reading</button>
       </dialog>
-      {(busy || error) && (
+      {clearModal && d && (
+        <div className="modal-backdrop" onClick={() => setClearModal(false)}>
+          <div
+            className="modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="clear-history-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h3 id="clear-history-title">Clear learning history?</h3>
+            <p>
+              Clear history for "{d.title}"? This action cannot be undone.
+            </p>
+            <div className="modal-actions">
+              <button autoFocus onClick={() => setClearModal(false)}>
+                Cancel
+              </button>
+              <button
+                className="danger"
+                onClick={() => {
+                  setClearModal(false);
+                  run(() => act("clear"));
+                }}
+              >
+                Clear history
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {(busy ||
+        (d &&
+          d.stage &&
+          d.stage !== "Ready" &&
+          !d.stage.startsWith("Error")) ||
+        error) && (
         <div className="toast" role="alert">
           {error || "Working…"}
           {error && (
