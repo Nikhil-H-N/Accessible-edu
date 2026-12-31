@@ -341,7 +341,7 @@ export function Assessment() {
   );
 }
 export function Coach() {
-  let { d, t, run, act, busy, mode, notify } = useApp(),
+  let { d, t, run, act, busy, mode, M, notify } = useApp(),
     [marks, B] = useState(5),
     [kind, K] = useState("Descriptive"),
     [a, A] = useState(""),
@@ -365,6 +365,7 @@ export function Coach() {
             set={K}
             options={["Descriptive", "Numerical", "Scenario"]}
           />
+          <Select label="Language" value={mode} set={M} options={modes} />
           <Select
             label="Practice minutes"
             value={minutes}
@@ -378,7 +379,7 @@ export function Coach() {
             className="primary"
             onClick={() =>
               run(async () => {
-                Q(await act("prompt", { marks: +marks, kind }));
+                Q(await act("prompt", { marks: +marks, kind, mode }));
                 A("");
                 R(null);
               })
