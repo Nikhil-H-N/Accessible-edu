@@ -7,6 +7,11 @@ import {
   Languages,
   GraduationCap,
   Accessibility,
+  Lock,
+  Layers,
+  Mic,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useApp, api, Read, modes } from "./common";
 export function Logo() {
@@ -227,83 +232,167 @@ export function Auth({ signup }) {
   return (
     <div className="account-page">
       <header>
-        <Link to="/">VidyaBridge AI</Link>
+        <Logo />
         <button
           type="button"
+          className="account-access"
           aria-label="Accessibility settings"
           onClick={access}
         >
-          Accessibility
+          <Accessibility size={18} />
+          <span>Accessibility</span>
         </button>
       </header>
-      <form onSubmit={submit} aria-labelledby="account-heading">
-        <h1 id="account-heading">
-          {signup ? "Create your account" : "Sign in"}
-        </h1>
-        {signup && (
-          <div>
-            <label htmlFor="account-name">Full name</label>
-            <input
-              id="account-name"
-              required
-              name="name"
-              autoComplete="name"
-              maxLength={90}
-            />
+      <div className="account-split">
+        <section
+          className="account-brand"
+          aria-label="VidyaBridge AI highlights"
+        >
+          <div className="account-brand-inner">
+            <span className="account-badge">
+              <Languages size={15} />
+              VidyaBridge AI
+            </span>
+            <h2>Understand in Kannada. Excel in English.</h2>
+            <p className="account-lead">
+              Turn dense English textbooks into terminology-locked, code-mixed
+              micro-units.
+            </p>
+            <ul className="account-features">
+              <li>
+                <span className="account-feature-icon" aria-hidden="true">
+                  <Lock size={16} />
+                </span>
+                <div>
+                  <strong>Term-Locked Explanations</strong>
+                  <span>
+                    Core English technical terms stay intact inside natural
+                    Kannada intuition.
+                  </span>
+                </div>
+              </li>
+              <li>
+                <span className="account-feature-icon" aria-hidden="true">
+                  <Layers size={16} />
+                </span>
+                <div>
+                  <strong>Diagram- &amp; Slide-Aware</strong>
+                  <span>
+                    Visuals and equations stay anchored beside every concept.
+                  </span>
+                </div>
+              </li>
+              <li>
+                <span className="account-feature-icon" aria-hidden="true">
+                  <Mic size={16} />
+                </span>
+                <div>
+                  <strong>Exam Coach &amp; Voice</strong>
+                  <span>
+                    Dictate in Kannada or English and refine into exam-ready
+                    answers.
+                  </span>
+                </div>
+              </li>
+            </ul>
+            <div className="account-preview" aria-label="Example gloss preview">
+              <div className="account-preview-top">
+                <span className="account-term-pill">
+                  <Lock size={12} /> Congestion Window (cwnd)
+                </span>
+                <small>TCP · Term-locked</small>
+              </div>
+              <p lang="kn">
+                <strong>Congestion Window (cwnd)</strong> ಒಂದು ಸಮಯದಲ್ಲಿ ನೆಟ್‌ವರ್ಕ್‌ಗೆ
+                ಕಳುಹಿಸಬಹುದಾದ ಡೇಟಾ ಪ್ರಮಾಣವನ್ನು ನಿಯಂತ್ರಿಸುತ್ತದೆ.
+              </p>
+            </div>
           </div>
-        )}
-        <div>
-          <label htmlFor="account-email">Email address</label>
-          <input
-            id="account-email"
-            required
-            type="email"
-            name="email"
-            autoComplete="username"
-            maxLength={254}
-          />
-        </div>
-        <div>
-          <div className="password-label">
-            <label htmlFor="account-password">Password</label>
-            <button
-              type="button"
-              aria-label={show ? "Hide password" : "Show password"}
-              aria-controls="account-password"
-              onClick={() => toggle(!show)}
-            >
-              {show ? "Hide" : "Show"}
+        </section>
+        <div className="account-form-panel">
+          <form
+            className="account-card"
+            onSubmit={submit}
+            aria-labelledby="account-heading"
+          >
+            <div className="account-card-head">
+              <h1 id="account-heading">
+                {signup ? "Create your account" : "Sign in"}
+              </h1>
+              <p className="account-subtext">
+                {signup
+                  ? "Start learning in Kannada + English in under a minute."
+                  : "Welcome back—pick up where you left off."}
+              </p>
+            </div>
+            {signup && (
+              <div className="account-field">
+                <label htmlFor="account-name">Full name</label>
+                <input
+                  id="account-name"
+                  required
+                  name="name"
+                  autoComplete="name"
+                  maxLength={90}
+                />
+              </div>
+            )}
+            <div className="account-field">
+              <label htmlFor="account-email">Email address</label>
+              <input
+                id="account-email"
+                required
+                type="email"
+                name="email"
+                autoComplete="username"
+                maxLength={254}
+              />
+            </div>
+            <div className="account-field">
+              <div className="password-label">
+                <label htmlFor="account-password">Password</label>
+                <button
+                  type="button"
+                  className="password-toggle"
+                  aria-label={show ? "Hide password" : "Show password"}
+                  aria-controls="account-password"
+                  onClick={() => toggle(!show)}
+                >
+                  {show ? <EyeOff size={15} /> : <Eye size={15} />}
+                  <span>{show ? "Hide" : "Show"}</span>
+                </button>
+              </div>
+              <input
+                id="account-password"
+                required
+                type={show ? "text" : "password"}
+                name="password"
+                minLength={8}
+                maxLength={256}
+                autoComplete={signup ? "new-password" : "current-password"}
+                aria-describedby={signup ? "password-hint" : undefined}
+              />
+              {signup && <p id="password-hint">Use at least 8 characters.</p>}
+            </div>
+            {error && <p role="alert">{error}</p>}
+            <button type="submit" disabled={submitting} className="primary">
+              {submitting
+                ? signup
+                  ? "Creating account…"
+                  : "Signing in…"
+                : signup
+                  ? "Create account"
+                  : "Sign in"}
             </button>
-          </div>
-          <input
-            id="account-password"
-            required
-            type={show ? "text" : "password"}
-            name="password"
-            minLength={8}
-            maxLength={256}
-            autoComplete={signup ? "new-password" : "current-password"}
-            aria-describedby={signup ? "password-hint" : undefined}
-          />
-          {signup && <p id="password-hint">Use at least 8 characters.</p>}
+            <p className="account-switch">
+              {signup ? "Already have an account?" : "Don’t have an account?"}{" "}
+              <Link to={signup ? "/signin" : "/signup"}>
+                {signup ? "Sign in" : "Create an account"}
+              </Link>
+            </p>
+          </form>
         </div>
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled={submitting} className="primary">
-          {submitting
-            ? signup
-              ? "Creating account…"
-              : "Signing in…"
-            : signup
-              ? "Create account"
-              : "Sign in"}
-        </button>
-        <p className="account-switch">
-          {signup ? "Already have an account?" : "Don’t have an account?"}{" "}
-          <Link to={signup ? "/signin" : "/signup"}>
-            {signup ? "Sign in" : "Create an account"}
-          </Link>
-        </p>
-      </form>
+      </div>
     </div>
   );
 }

@@ -167,6 +167,8 @@ function Coverage({ topics }) {
   const tested = topics.filter((x) => x.state).length;
   const due = topics.filter((x) => x.due).length;
   const total = topics.length;
+  const upToDatePct = total > 0 ? percent((tested - due) / total) : "0%";
+  const testedPct = total > 0 ? percent(tested / total) : "0%";
   const segments = [
     ["Up to date", tested - due, "#3156cf"],
     ["Review due", due, "#ea9b35"],
@@ -181,9 +183,9 @@ function Coverage({ topics }) {
           style={{
             background:
               "conic-gradient(#3156cf " +
-              percent((tested - due) / total) +
+              upToDatePct +
               ", #ea9b35 0 " +
-              percent(tested / total) +
+              testedPct +
               ", #dfe6f1 0)",
           }}
         >

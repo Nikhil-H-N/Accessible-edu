@@ -167,9 +167,12 @@ def passages(s, user_id, question, current_id=None):
     ]
     if current_id or not matches:
         return matches[:3]
-    matrix = TfidfVectorizer().fit_transform([" ".join(words)] + [m["text"] for m in matches])
-    scores = (matrix[1:] @ matrix[0].T).toarray().ravel()
-    return [matches[i] for i in (-scores).argsort()[:3] if scores[i] > 0]
+    try:
+        matrix = TfidfVectorizer().fit_transform([" ".join(words)] + [m["text"] for m in matches])
+        scores = (matrix[1:] @ matrix[0].T).toarray().ravel()
+        return [matches[i] for i in (-scores).argsort()[:3] if scores[i] > 0]
+    except ValueError:
+        return matches[:3]
 
 
 def local_reply(intent, ctx, notes):

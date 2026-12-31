@@ -42,6 +42,7 @@ export function PersonalChat() {
 
   useEffect(() => {
     const el = log.current;
+    if (!el) return;
     function scrollToReply() {
       if (!turns.length && !pending) {
         el.scrollTop = 0;
