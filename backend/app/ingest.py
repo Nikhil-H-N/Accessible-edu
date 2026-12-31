@@ -36,7 +36,15 @@ def ocr(raw):
     except Exception:
         pass
     if key():
-        return ask("ocr", {}, raw)["text"]
+        try:
+            return ask("ocr", {}, raw).get("text") or ""
+        except HTTPException as ex:
+            if ex.status_code in (502, 503):
+                log.warning(
+                    "Gemini OCR fallback to empty text status=%d", ex.status_code
+                )
+                return ""
+            raise
     raise HTTPException(
         422, "For scans install Tesseract on PATH or configure Gemini vision."
     )

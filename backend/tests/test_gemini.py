@@ -45,6 +45,21 @@ def test_gemini_sdk(monkeypatch):
     assert len(seen) == 2
 
 
+def test_empty_ocr_returns_blank(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", "test-credential")
+    monkeypatch.setenv("GEMINI_MIN_INTERVAL_SEC", "0")
+
+    def send(self, request, **kwargs):
+        return httpx.Response(
+            200,
+            json={"candidates": [{"content": {"role": "model", "parts": [{"text": ""}]}}]},
+            request=request,
+        )
+
+    with patch.object(httpx.Client, "send", send):
+        assert ask("ocr", {}, b"sample") == {"text": ""}
+
+
 def test_configuration(tmp_path):
     from configure import configure
     from dotenv import dotenv_values

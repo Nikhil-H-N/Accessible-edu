@@ -382,6 +382,9 @@ def ask(role, payload, image=None, locks=()):
             if not all(valid_item(item, is_kannada) for item in items):
                 continue
         return x.model_dump()
+    if role == "ocr":
+        log.warning("Gemini OCR returned empty/invalid response after retries; returning empty text")
+        return {"text": ""}
     raise HTTPException(
         502, "Response failed validation. Try a narrower topic or a clearer source."
     )
