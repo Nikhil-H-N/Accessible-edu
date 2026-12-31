@@ -40,8 +40,12 @@ try {
   await p.setViewportSize({ width: 1440, height: 960 });
   await p.goto(url + "/signin");
   await p.waitForSelector("form");
+  await button("Show password");
+  assert.equal(await p.locator("[name=password]").getAttribute("type"), "text");
+  await button("Hide password");
   await shot("signin");
-  await p.goto(url + "/signup");
+  await p.getByRole("link", { name: "Create an account" }).click();
+  await p.waitForURL("**/signup");
   await p.waitForSelector("form");
   await shot("signup");
   await p.fill("[name=name]", "Ananya Rao");
@@ -59,10 +63,25 @@ try {
   await p.setInputFiles("input[type=file]", "../sample.pdf");
   await p.fill('input[placeholder*="Computer"]', "Computer Networks");
   await button("Upload and analyse");
-  await p.waitForSelector("details", { timeout: 40000 });
+  await p.getByText("Uploaded successfully", { exact: false }).waitFor({ timeout: 40000 });
+  await button("Go to My library");
+  await button("Overview");
   await shot("overview");
   let go = async (name) => {
     await p.locator('aside a[href="/' + name + '"]').click();
+    if (name === "study") {
+      await button("Select notes from library");
+      await p.locator(".note-choice").first().click();
+      await p.waitForSelector(".reader");
+    }
+    if (name === "progress") {
+      await p.waitForSelector(".topic-name");
+      assert.equal(await p.locator(".topic-name svg").count(), 0);
+      assert.equal(await p.locator('aside a[href="/gaps"]').count(), 0);
+      await button("History");
+      await p.waitForSelector(".attempt-entry");
+      await button("Close history");
+    }
     await shot(name);
   };
   await go("quiz");
@@ -96,7 +115,6 @@ try {
     "videos",
     "coach",
     "revision",
-    "gaps",
     "progress",
     "profile",
     "accessibility",
@@ -106,7 +124,7 @@ try {
   for (let width of [390, 820]) {
     await p.setViewportSize({ width, height: 900 });
     for (let n of ["study", "dashboard", "progress", "quiz"]) {
-      await p.goto(url + "/" + n);
+      await p.goto(url + "/" + n + (n === "study" ? "?read=1" : ""));
       await p.waitForSelector(".workspace article");
       await shot(n + "-" + width);
     }

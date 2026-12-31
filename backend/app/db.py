@@ -57,6 +57,7 @@ def personal(name, **kw):
 
 Login = personal("sessions", token=Column(String, unique=True))
 Profile = personal("profiles", info=data())
+StudyTurn = personal("study_turns", info=data())
 Access = personal("accessibility", info=data())
 Doc = personal(
     "documents",

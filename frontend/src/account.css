@@ -1,0 +1,90 @@
+.account-page {
+  min-height: 100dvh;
+  color: #1c2431;
+}
+.account-page header {
+  min-height: 4.25rem;
+  padding: 0.5rem clamp(1.25rem, 5vw, 5rem);
+  border-bottom: 1px solid var(--edge);
+  flex-wrap: wrap;
+}
+.account-page header a {
+  font-size: 1.1rem;
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.account-page button[type="button"] {
+  padding: 0.2rem 0;
+  border: 0;
+  background: transparent;
+  font-weight: 550;
+  font-size: 0.9rem;
+}
+.account-page header button {
+  color: var(--muted);
+}
+.account-page button[type="button"]:hover {
+  text-decoration: underline;
+}
+.account-page form {
+  width: min(24rem, 100% - 2.75rem);
+  margin: 0 auto;
+  gap: 1.2rem;
+  padding-block: clamp(2rem, 14dvh, 9rem) 3rem;
+}
+.account-page h1 {
+  font-family: inherit;
+  font-weight: 700;
+  font-size: clamp(1.7rem, 4vw, 2rem);
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  margin: 0 0 0.65rem;
+}
+.account-page label {
+  display: block;
+  font-size: 0.94rem;
+  font-weight: 600;
+  margin: 0;
+}
+.password-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.account-page input {
+  margin-top: 0.4rem;
+  border: 1px solid #a6afbd;
+  border-radius: 6px;
+  padding: 0.65rem 0.8rem;
+}
+body:not(.high) .account-page input:focus {
+  border-color: var(--blue);
+  outline: 2px solid var(--blue);
+  outline-offset: -2px;
+}
+.account-page p {
+  font-size: 0.92rem;
+  margin: 0;
+}
+.account-page #password-hint {
+  font-size: 0.85rem;
+  margin-top: 0.4rem;
+}
+.account-page [role="alert"] {
+  color: #ad2020;
+}
+.account-page .primary {
+  border-radius: 6px;
+  margin-top: 0.4rem;
+  padding: 0.68rem 1rem;
+  transform: none;
+}
+.account-switch {
+  text-align: center;
+}
+@media (max-width: 600px), (max-height: 760px) {
+  .account-page form {
+    padding-block: 2.5rem;
+    gap: 1rem;
+  }
+}

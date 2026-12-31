@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import {
   BrowserRouter,
   Link,
+  Navigate,
   useLocation,
   useNavigate,
 } from "react-router-dom";
@@ -18,7 +19,6 @@ import {
   ListChecks,
   PenLine,
   History,
-  Network,
   ChartNoAxesCombined,
   User,
   Accessibility,
@@ -32,16 +32,20 @@ import { Context, api, MicButton, speak, MaterialSelect } from "./common";
 import { Logo, Landing, PublicNav, Auth, Profile, Controls } from "./Public";
 import { Home, Upload, Overview } from "./Library";
 import { Study, Glossary, Visual, Videos } from "./Study";
-import { Assessment, Coach, Insights } from "./Practice";
+import { Assessment, Coach, Revision } from "./Practice";
+import { Progress } from "./Progress";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/newsreader";
 import "@fontsource/noto-sans-kannada";
 import "./styles.css";
+import "./study.css";
+import "./progress.css";
+import "./account.css";
 let links = [
   ["dashboard", "Dashboard", LayoutDashboard, "Workspace"],
   ["library", "My library", Library],
   ["upload", "Upload material", CloudUpload],
-  ["study", "Study workspace", BookOpen, "Learn"],
+  ["study", "Study space", BookOpen, "Learn"],
   ["tutor", "AI tutor", MessagesSquare],
   ["diagram", "Diagram explorer", Workflow],
   ["glossary", "Technical glossary", Languages],
@@ -49,8 +53,7 @@ let links = [
   ["quiz", "Assessments", ListChecks, "Practice"],
   ["coach", "Exam coach", PenLine],
   ["revision", "Revision", History],
-  ["gaps", "Learning gaps", Network, "Insights"],
-  ["progress", "Progress and analytics", ChartNoAxesCombined],
+  ["progress", "Progress and analytics", ChartNoAxesCombined, "Insights"],
   ["profile", "Profile", User, "Account"],
   ["accessibility", "Accessibility", Accessibility],
   ["settings", "Settings", Settings],
@@ -67,8 +70,17 @@ function App() {
     [prefs, P] = useState(JSON.parse(localStorage.prefs || "{}")),
     modal = useRef(),
     [tid, T] = useState(),
+    [tutorMessage, setTutorMessage] = useState(null),
     [mode, M] = useState("Simple English"),
     [clearModal, setClearModal] = useState(false);
+  useEffect(() => {
+    const narrow = window.matchMedia("(max-width: 900px)");
+    const collapse = () => {
+      if (narrow.matches) O(false);
+    };
+    narrow.addEventListener("change", collapse);
+    return () => narrow.removeEventListener("change", collapse);
+  }, []);
   useEffect(() => {
     if (!clearModal) return;
     let onKey = (e) => e.key === "Escape" && setClearModal(false);
@@ -123,6 +135,7 @@ function App() {
   }, [prefs]);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (page !== "study" && page !== "tutor") setTutorMessage(null);
     if (innerWidth <= 900) O(false);
     E("");
     if (loc.hash)
@@ -141,6 +154,7 @@ function App() {
       ...b,
     });
     if (reload) await load(d.id);
+    if (["teach", "gap", "revision"].includes(action)) setTutorMessage(x.id);
     return x;
   };
   function go(path, a) {
@@ -148,6 +162,8 @@ function App() {
       T(a.id);
       run(() => act("visit", { topic: a.id }));
     }
+    // The sidebar opens the source chooser. Topic links open the reader directly.
+    if (path === "study") return nav("/study?read=1");
     nav("/" + path + (a && path === "quiz" ? "?topic=1" : ""));
   }
   const paragraph = useRef(0);
@@ -160,6 +176,7 @@ function App() {
         ([k, n]) => cmd === "open " + n.toLowerCase() || cmd === "open " + k,
       );
     if (target) return go(target[0]);
+    if (cmd === "open study workspace") return go("study");
     if (cmd === "upload document") return go("upload");
     if (cmd === "pause reading") return speechSynthesis.pause();
     if (cmd === "resume reading") return speechSynthesis.resume();
@@ -215,6 +232,8 @@ function App() {
       go,
       run,
       act,
+      tutorMessage,
+      setTutorMessage,
       nav,
       refresh,
       load,
@@ -237,6 +256,7 @@ function App() {
     });
   let title = links.find((a) => a[0] === page)?.[1] || "Material overview";
   let views = {
+    gaps: <Navigate replace to="/progress" />,
     dashboard: <Home />,
     library: <Home library />,
     upload: <Upload />,
@@ -263,7 +283,8 @@ function App() {
         <p>{user?.email}</p>
         <p>
           Clear conversation history, results, vocabulary and activity for the
-          selected material.
+          selected material. Personal chat is separate. Use Clear chat in Study
+          space to erase it across all materials.
         </p>
         <div className="row">
           {d && (
@@ -285,9 +306,8 @@ function App() {
     videos: <Videos key={t?.id} />,
     quiz: <Assessment />,
     coach: <Coach key={t?.id} />,
-    revision: <Insights type="revision" />,
-    progress: <Insights type="progress" />,
-    gaps: <Insights type="gaps" />,
+    revision: <Revision />,
+    progress: <Progress />,
   };
   return (
     <Context.Provider value={ctx}>
@@ -298,7 +318,7 @@ function App() {
         <p>Opening workspace…</p>
       ) : !user ? (
         <>
-          <PublicNav />
+          {!page && <PublicNav />}
           <main id="main">
             {!page ? (
               <Landing />
@@ -378,7 +398,11 @@ function App() {
               )}
               {views[page] ||
                 (tools[page] ? (
-                  user.docs.length > 0 && !d ? (
+                  page === "study" && (!t || !loc.search) ? (
+                    <div className="study-upload">
+                      <Upload study />
+                    </div>
+                  ) : user.docs.length > 0 && !d ? (
                     <article aria-busy="true">Loading study material…</article>
                   ) : t ? (
                     tools[page]
@@ -411,9 +435,7 @@ function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <h3 id="clear-history-title">Clear learning history?</h3>
-            <p>
-              Clear history for "{d.title}"? This action cannot be undone.
-            </p>
+            <p>Clear history for "{d.title}"? This action cannot be undone.</p>
             <div className="modal-actions">
               <button autoFocus onClick={() => setClearModal(false)}>
                 Cancel
@@ -432,10 +454,7 @@ function App() {
         </div>
       )}
       {(busy ||
-        (d &&
-          d.stage &&
-          d.stage !== "Ready" &&
-          !d.stage.startsWith("Error")) ||
+        (d && d.stage && d.stage !== "Ready" && !d.stage.startsWith("Error")) ||
         error) && (
         <div className="toast" role="alert">
           {error || "Working…"}

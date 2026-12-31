@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
   UploadCloud,
@@ -6,12 +6,100 @@ import {
   Trash2,
   Pencil,
   BookOpen,
+  MessagesSquare,
+  Library,
+  X,
 } from "lucide-react";
 import { useApp, api, date, percent } from "./common";
 import { Art } from "./Public";
 let lastUploadedId = null;
-export function Upload() {
-  let { run, refresh, d, go, busy } = useApp(),
+
+function LibraryPicker() {
+  const { user, load, nav, busy, run } = useApp();
+  const dialog = useRef(null);
+  const [query, setQuery] = useState("");
+  const notes = user.docs.filter((note) =>
+    (note.title + " " + note.subject)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  function openNote(note) {
+    dialog.current.close();
+    run(async () => {
+      await api("doc/" + note.id + "/visit", {});
+      await load(note.id);
+      nav("/study?chat=1");
+    });
+  }
+  return (
+    <>
+      <div className="study-divider">or</div>
+      <button
+        className="pick-notes"
+        disabled={busy}
+        onClick={() => dialog.current.showModal()}
+      >
+        <Library /> Select notes from library
+      </button>
+      <dialog
+        ref={dialog}
+        className="note-picker"
+        aria-label="Select notes from library"
+        onClose={() => setQuery("")}
+      >
+        <div className="row spread">
+          <h3>Select notes from library</h3>
+          <button
+            aria-label="Close library"
+            onClick={() => dialog.current.close()}
+          >
+            <X />
+          </button>
+        </div>
+        {user.docs.length ? (
+          <>
+            <input
+              type="search"
+              aria-label="Search notes"
+              placeholder="Search by title or subject"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {!notes.length && <p>No matching notes.</p>}
+            {notes.map((note) => (
+              <button
+                className="note-choice"
+                key={note.id}
+                disabled={note.stage !== "Ready" || busy}
+                onClick={() => openNote(note)}
+              >
+                <BookOpen />
+                <span>
+                  {note.title}
+                  <span>
+                    {note.subject} ·{" "}
+                    {note.stage === "Ready" ? date(note.opened) : note.stage}
+                  </span>
+                </span>
+                <ArrowRight />
+              </button>
+            ))}
+          </>
+        ) : (
+          <>
+            <p>Your library is empty. Upload a PDF to start studying.</p>
+            <button onClick={() => dialog.current.close()}>
+              Back to upload
+            </button>
+          </>
+        )}
+      </dialog>
+    </>
+  );
+}
+
+export function Upload({ study = false }) {
+  let { run, refresh, d, go, busy, nav } = useApp(),
     [file, F] = useState(),
     [subject, S] = useState(""),
     [progress, P] = useState(0),
@@ -28,6 +116,9 @@ export function Upload() {
     ];
   function start() {
     run(async () => {
+      if (study && !/\.pdf$/i.test(file.name)) {
+        throw Error("Choose a PDF for Study space.");
+      }
       let form = new FormData();
       form.append("file", file);
       let x = await new Promise((resolve, reject) => {
@@ -45,12 +136,13 @@ export function Upload() {
             : reject(Error("Check file type and size."));
         r.send(form);
       });
-      lastUploadedId = x.id;
-      setDoneId(x.id);
+      lastUploadedId = study ? null : x.id;
+      setDoneId(lastUploadedId);
       await refresh(x.id);
+      if (study) nav("/study?chat=1");
     });
   }
-  if (doneId && d?.id === doneId && d?.stage === "Ready")
+  if (!study && doneId && d?.id === doneId && d?.stage === "Ready")
     return (
       <article aria-live="polite">
         <span className="badge ready">✓ Uploaded successfully</span>
@@ -103,6 +195,7 @@ export function Upload() {
             {a}
           </p>
         ))}
+        {study && <LibraryPicker />}
       </article>
     );
   return (
@@ -117,22 +210,34 @@ export function Upload() {
         }}
       >
         <UploadCloud size={48} />
-        <h3>{file ? file.name : "Drop your study material here"}</h3>
-        <p>PDF, PPTX, PNG or JPEG · up to 25 MB</p>
-        <small>
-          For best results, upload shorter documents (30 pages or fewer) or split
-          large textbooks by chapter.
-        </small>
+        <h3>
+          {file
+            ? file.name
+            : study
+              ? "Upload a PDF"
+              : "Drop your study material here"}
+        </h3>
+        <p>
+          {study
+            ? "Drop your PDF here or choose a file · Up to 25 MB"
+            : "PDF, PPTX, PNG or JPEG · up to 25 MB"}
+        </p>
+        {!study && (
+          <small>
+            For best results, upload shorter documents (30 pages or fewer) or
+            split large textbooks by chapter.
+          </small>
+        )}
         <input
           aria-label="Choose material"
           type="file"
-          accept=".pdf,.pptx,.png,.jpg,.jpeg"
+          accept={study ? ".pdf,application/pdf" : ".pdf,.pptx,.png,.jpg,.jpeg"}
           onChange={(e) => F(e.target.files[0])}
         />
         {file && <p>{Math.ceil(file.size / 1024)} KB</p>}
       </div>
       <label>
-        Subject
+        {study ? "Subject (optional)" : "Subject"}
         <input
           value={subject}
           onChange={(e) => S(e.target.value)}
@@ -143,6 +248,7 @@ export function Upload() {
       <button disabled={!file || busy} className="primary" onClick={start}>
         Upload and analyse <ArrowRight />
       </button>
+      {study && <LibraryPicker />}
     </article>
   );
 }
@@ -202,6 +308,11 @@ export function Home({ library }) {
               </>
             ) : (
               <p>1. Upload notes → 2. Take a quiz → 3. Get your study plan</p>
+            )}
+            {t && (
+              <button onClick={() => go("study?chat=1")}>
+                <MessagesSquare /> Personal chat
+              </button>
             )}
           </div>
           <Art />
@@ -264,9 +375,7 @@ export function Home({ library }) {
                   </small>
                   <h3>{x.title}</h3>
                   <span
-                    className={
-                      x.stage === "Ready" ? "badge ready" : "badge"
-                    }
+                    className={x.stage === "Ready" ? "badge ready" : "badge"}
                   >
                     {x.stage}
                   </span>
@@ -295,10 +404,7 @@ export function Home({ library }) {
                     >
                       <Pencil />
                     </button>
-                    <button
-                      aria-label="Delete"
-                      onClick={() => setDelDoc(x)}
-                    >
+                    <button aria-label="Delete" onClick={() => setDelDoc(x)}>
                       <Trash2 />
                     </button>
                   </div>
@@ -436,7 +542,10 @@ export function Overview() {
       {d.needs_index && (
         <article className="yellow">
           <h3>Enable Gemini search for this document</h3>
-          <p>Keyword search is available. Indexing sends the extracted text to Gemini and keeps your learning history.</p>
+          <p>
+            Keyword search is available. Indexing sends the extracted text to
+            Gemini and keeps your learning history.
+          </p>
           <button disabled={busy} onClick={() => run(() => act("reindex"))}>
             Index with Gemini
           </button>

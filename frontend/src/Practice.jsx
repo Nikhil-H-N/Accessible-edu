@@ -1,15 +1,5 @@
 import React, { useState, useEffect } from "react";
 import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-} from "recharts";
-import {
   useApp,
   api,
   Read,
@@ -21,7 +11,7 @@ import {
   modes,
   percent,
 } from "./common";
-import { Topics, Graph } from "./Study";
+import { Topics } from "./Study";
 import { Plan } from "./Library";
 function Timer({ minutes, done }) {
   let [s, S] = useState(minutes * 60);
@@ -54,12 +44,14 @@ export function Assessment() {
     [flags, F] = useState({}),
     [confirming, CF] = useState(false),
     [result, R] = useState();
-  function start(topic, kind, language) {
+  function start(topic, kind, language, local = false) {
+    if (busy) return;
     run(async () => {
       let x = await act(
         "quiz",
         {
           ...config,
+          local,
           mode,
           ...(kind
             ? {
@@ -73,12 +65,16 @@ export function Assessment() {
         },
         false,
       );
+      if (!x?.items?.length) {
+        throw Error("No questions available. Try another topic or document.");
+      }
       Q(x);
       A({});
       I(0);
       F({});
       CF(false);
       R(null);
+      window.scrollTo(0, 0);
     });
   }
   function submit() {
@@ -164,7 +160,7 @@ export function Assessment() {
           >
             Start learning path
           </button>
-          <button onClick={() => go("gaps")}>Investigate gaps</button>
+          <button onClick={() => go("progress")}>View progress</button>
         </div>
         {rows.map((x, k) => (
           <article key={k}>
@@ -187,6 +183,11 @@ export function Assessment() {
       count = quiz.items.length;
     return (
       <article className="paper">
+        {quiz.notice && (
+          <p className="note" role="status">
+            {quiz.notice}
+          </p>
+        )}
         <div className="row spread">
           <small>
             QUESTION {i + 1} OF {count}
@@ -236,7 +237,8 @@ export function Assessment() {
           {confirming ? (
             <>
               <span role="alert">
-                {count - Object.keys(answers).length} unanswered — submit anyway?
+                {count - Object.keys(answers).length} unanswered — submit
+                anyway?
               </span>
               <button disabled={busy} className="primary" onClick={submit}>
                 Confirm submit
@@ -276,51 +278,61 @@ export function Assessment() {
           </p>
         )}
         <div className="pair">
-        {[
-          ["scope", "Coverage", ["Document", "Chapter", "Topic"]],
-          ["count", "Questions", [1, 3, 5, 10]],
-          ["minutes", "Minutes (0 for untimed)", [0, 5, 10, 20]],
-          ...(user.ai
-            ? [
-                [
-                  "difficulty",
-                  "Difficulty",
-                  ["Adaptive", "Easy", "Medium", "Hard"],
-                ],
-                [
-                  "kind",
-                  "Question type",
+          {[
+            ["scope", "Coverage", ["Document", "Chapter", "Topic"]],
+            ["count", "Questions", [1, 3, 5, 10]],
+            ["minutes", "Minutes (0 for untimed)", [0, 5, 10, 20]],
+            ...(user.ai
+              ? [
                   [
-                    "Concept",
-                    "Application",
-                    "Simpler equivalent",
-                    "Prerequisite",
-                    "Different example",
+                    "difficulty",
+                    "Difficulty",
+                    ["Adaptive", "Easy", "Medium", "Hard"],
                   ],
-                ],
-              ]
-            : []),
-        ].map(([k, label, options]) => (
-          <Select
-            key={k}
-            {...{ label, options }}
-            value={config[k]}
-            set={(v) => C({ ...config, [k]: v })}
-          />
+                  [
+                    "kind",
+                    "Question type",
+                    [
+                      "Concept",
+                      "Application",
+                      "Simpler equivalent",
+                      "Prerequisite",
+                      "Different example",
+                    ],
+                  ],
+                ]
+              : []),
+          ].map(([k, label, options]) => (
+            <Select
+              key={k}
+              {...{ label, options }}
+              value={config[k]}
+              set={(v) => C({ ...config, [k]: v })}
+            />
+          ))}
+          {user.ai && (
+            <Select label="Language" value={mode} set={M} options={modes} />
+          )}
+        </div>
+        <div className="row">
+          <button className="primary" disabled={busy} onClick={() => start()}>
+            {busy ? "Preparing assessment…" : "Start assessment"}
+          </button>
+          {user.ai && (
+            <button
+              disabled={busy}
+              onClick={() => start(null, null, null, true)}
+            >
+              Start English keyword practice
+            </button>
+          )}
+        </div>
+        {d.results.map((r) => (
+          <button key={r.id} onClick={() => R(r)}>
+            {date(r.at)} · {r.info.score}%
+          </button>
         ))}
-        {user.ai && (
-          <Select label="Language" value={mode} set={M} options={modes} />
-        )}
-      </div>
-      <button className="primary" disabled={busy} onClick={() => start()}>
-        Start assessment
-      </button>
-      {d.results.map((r) => (
-        <button key={r.id} onClick={() => R(r)}>
-          {date(r.at)} · {r.info.score}%
-        </button>
-      ))}
-    </article>
+      </article>
     </>
   );
 }
@@ -373,194 +385,132 @@ export function Coach() {
         </div>
       </div>
       <article>
-      {!question && (
-        <section className="note">
-          <h3>Write in your own words</h3>
-          <p>
-            Answer in English, Kannada or Kanglish. Upload handwriting or
-            dictate a draft. Your conceptual score is separate from English
-            expression.
-          </p>
-        </section>
-      )}
-      {question && (
-        <>
-          <h3>{question.info.question}</h3>
-          {!x ? (
-            <>
-              {+minutes > 0 && (
-                <Timer
-                  key={question.id}
-                  minutes={minutes}
-                  done={() => notify("Time is up. Review and submit.")}
-                />
-              )}
-              <textarea
-                rows="10"
-                aria-label="Your answer"
-                value={a}
-                onChange={(e) => A(e.target.value)}
-              />
-              <div className="row">
-                {a.trim() ? a.trim().split(/\s+/).length : 0} words
-                <MicButton set={A} kn={mode === "Kannada"} />
-                <label>
-                  Handwritten answer
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      let f = new FormData();
-                      f.append("file", e.target.files[0]);
-                      run(async () => A((await api("read", f)).text));
-                    }}
+        {!question && (
+          <section className="note">
+            <h3>Write in your own words</h3>
+            <p>
+              Answer in English, Kannada or Kanglish. Upload handwriting or
+              dictate a draft. Your conceptual score is separate from English
+              expression.
+            </p>
+          </section>
+        )}
+        {question && (
+          <>
+            <h3>{question.info.question}</h3>
+            {!x ? (
+              <>
+                {+minutes > 0 && (
+                  <Timer
+                    key={question.id}
+                    minutes={minutes}
+                    done={() => notify("Time is up. Review and submit.")}
                   />
-                </label>
-                <button
-                  disabled={!a.trim() || busy}
-                  onClick={() =>
-                    run(async () =>
-                      R(await act("grade", { prompt: question.id, answer: a })),
-                    )
-                  }
-                >
-                  Evaluate answer
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              <h2>
-                Estimated {x.score}/{x.marks}
-              </h2>
-              {prev && (
-                <p>
-                  Change since last draft ·{" "}
-                  {(x.score - prev.info.score).toFixed(2)} marks
-                </p>
-              )}
-              {[
-                "concept",
-                "terminology",
-                "completeness",
-                "structure",
-                "english",
-                "relevance",
-              ].map((k) => (
-                <div key={k}>
-                  {k} · {x[k] ?? "Unassessed"}
-                  {x[k] != null && <progress value={x[k]} max="100" />}
+                )}
+                <textarea
+                  rows="10"
+                  aria-label="Your answer"
+                  value={a}
+                  onChange={(e) => A(e.target.value)}
+                />
+                <div className="row">
+                  {a.trim() ? a.trim().split(/\s+/).length : 0} words
+                  <MicButton set={A} kn={mode === "Kannada"} />
+                  <label>
+                    Handwritten answer
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        let f = new FormData();
+                        f.append("file", e.target.files[0]);
+                        run(async () => A((await api("read", f)).text));
+                      }}
+                    />
+                  </label>
+                  <button
+                    disabled={!a.trim() || busy}
+                    onClick={() =>
+                      run(async () =>
+                        R(
+                          await act("grade", {
+                            prompt: question.id,
+                            answer: a,
+                          }),
+                        ),
+                      )
+                    }
+                  >
+                    Evaluate answer
+                  </button>
                 </div>
-              ))}
-              <div className="pair">
-                <article>
-                  <b>Your answer</b>
-                  <p>{x.answer}</p>
-                  {x.incorrect_phrases.map((v) => (
-                    <mark key={v}>{v} </mark>
-                  ))}
-                </article>
-                <article>
-                  <b>Model answer</b>
-                  <p>{x.model_answer}</p>
-                </article>
-              </div>
-              <p>{x.strengths}</p>
-              <p>Missing · {x.missing.join(", ")}</p>
-              <p>{x.improvement}</p>
-              <p>{x.outline}</p>
-              {x.pages.map((n) => (
-                <Source key={n} n={n} />
-              ))}
-              <button onClick={() => R(null)}>Rewrite answer</button>
-            </>
-          )}
-        </>
-      )}
-    </article>
+              </>
+            ) : (
+              <>
+                <h2>
+                  Estimated {x.score}/{x.marks}
+                </h2>
+                {prev && (
+                  <p>
+                    Change since last draft ·{" "}
+                    {(x.score - prev.info.score).toFixed(2)} marks
+                  </p>
+                )}
+                {[
+                  "concept",
+                  "terminology",
+                  "completeness",
+                  "structure",
+                  "english",
+                  "relevance",
+                ].map((k) => (
+                  <div key={k}>
+                    {k} · {x[k] ?? "Unassessed"}
+                    {x[k] != null && <progress value={x[k]} max="100" />}
+                  </div>
+                ))}
+                <div className="pair">
+                  <article>
+                    <b>Your answer</b>
+                    <p>{x.answer}</p>
+                    {x.incorrect_phrases.map((v) => (
+                      <mark key={v}>{v} </mark>
+                    ))}
+                  </article>
+                  <article>
+                    <b>Model answer</b>
+                    <p>{x.model_answer}</p>
+                  </article>
+                </div>
+                <p>{x.strengths}</p>
+                <p>Missing · {x.missing.join(", ")}</p>
+                <p>{x.improvement}</p>
+                <p>{x.outline}</p>
+                {x.pages.map((n) => (
+                  <Source key={n} n={n} />
+                ))}
+                <button onClick={() => R(null)}>Rewrite answer</button>
+              </>
+            )}
+          </>
+        )}
+      </article>
     </>
   );
 }
-export function Insights({ type }) {
+export function Revision() {
   let { d, t, act, run, go } = useApp(),
     m = (a) => d.mastery.find((x) => x.topic === a.id)?.info,
     topic = (id) => d.concepts.find((a) => a.id === +id);
-  let action = (role) =>
-    run(async () => {
-      await act(role, { question: t.next });
-      go("tutor");
-    });
-  if (type === "gaps")
-    return (
-      <>
-        <div className="toolbar-card">
-          <div className="toolbar-fields">
-            <MaterialSelect />
-          </div>
+  return (
+    <>
+      <div className="toolbar-card">
+        <div className="toolbar-fields">
+          <MaterialSelect />
         </div>
-        <article>
-          <h3>Concept dependencies</h3>
-          <p>
-            Mint · strong estimate　 Coral · needs review　 White · unassessed
-          </p>
-          <Graph
-            nodes={d.concepts.map((a) => [
-              a.id,
-              a.title,
-              !m(a) ? "white" : m(a).p > 0.75 ? "#bdebd6" : "#ffd6c7",
-            ])}
-            edges={d.prerequisites.map((e) => [
-              e.src,
-              e.dst,
-              "requires study before",
-            ])}
-            select={(id) => go("study", topic(id))}
-          />
-          {!d.prerequisites.length && <p>No prerequisite links confirmed.</p>}
-        </article>
-        {d.gaps.length ? (
-          d.gaps.map((g) => (
-            <article key={g.id}>
-              <h3>
-                {topic(g.topic).title} · {g.info.kind}
-              </h3>
-              <p>
-                {g.info.resolved
-                  ? "Improved"
-                  : g.info.confidence + " confidence"}{" "}
-                · {g.info.evidence}
-              </p>
-              <button
-                onClick={() =>
-                  run(async () => {
-                    await act("gap", {
-                      topic: g.topic,
-                      question: g.info.evidence,
-                    });
-                    go("tutor", topic(g.topic));
-                  })
-                }
-              >
-                Bridge lesson
-              </button>
-            </article>
-          ))
-        ) : (
-          <p>Repeated checks provide evidence for a possible learning gap.</p>
-        )}
-        <button onClick={() => go("quiz")}>Check understanding</button>
-      </>
-    );
-  if (type === "revision")
-    return (
-      <>
-        <div className="toolbar-card">
-          <div className="toolbar-fields">
-            <MaterialSelect />
-          </div>
-        </div>
-        <article>
-          <h3>Recall queue</h3>
+      </div>
+      <article>
+        <h3>Recall queue</h3>
         {!d.revision.length && (
           <p>Take a quiz to schedule your first review.</p>
         )}
@@ -581,102 +531,18 @@ export function Insights({ type }) {
         <div className="row">
           <button onClick={() => go("quiz")}>Take assessment</button>
           <button onClick={() => go("glossary")}>Flashcards</button>
-          <button onClick={() => action("revision")}>
+          <button
+            onClick={() =>
+              run(async () => {
+                await act("revision", { question: t.next });
+                go("tutor");
+              })
+            }
+          >
             Ask for revision plan
           </button>
         </div>
       </article>
-      </>
-    );
-  return (
-    <>
-      <div className="toolbar-card">
-        <div className="toolbar-fields">
-          <MaterialSelect />
-        </div>
-      </div>
-      {!d.results.length ? (
-        <article>
-          <h3>Start tracking your learning</h3>
-          <button onClick={() => go("quiz")}>Take an assessment</button>
-        </article>
-      ) : (
-        <>
-          <article>
-            <h3>Assessment scores</h3>
-            <section className="welcome">
-              <div>
-                <small>Latest attempt · {date(d.results.at(-1).at)}</small>
-                <h2>{d.results.at(-1).info.score}%</h2>
-                <p>{t.next}</p>
-                <button onClick={() => go("quiz")}>Practise again</button>
-              </div>
-              <div>
-                <h3>Activity by day</h3>
-                {[...new Set(d.results.map((r) => date(r.at)))]
-                  .slice(-7)
-                  .map((day) => (
-                    <div key={day}>
-                      {day} ·{" "}
-                      {d.results.filter((r) => date(r.at) === day).length}{" "}
-                      assessments
-                    </div>
-                  ))}
-              </div>
-            </section>
-            {d.results.length > 1 && (
-              <ResponsiveContainer width="100%" height={220}>
-                <LineChart
-                  data={d.results.map((r, i) => ({
-                    attempt: i + 1,
-                    score: r.info.score,
-                  }))}
-                >
-                  <XAxis dataKey="attempt" />
-                  <YAxis domain={[0, 100]} />
-                  <Tooltip />
-                  <Line dataKey="score" stroke="#3155d9" strokeWidth={3} />
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-            <Read
-              text={
-                "Latest score " +
-                d.results.at(-1).info.score +
-                " percent. " +
-                t.next
-              }
-            />
-          </article>
-          <article>
-            <h3>Topic accuracy</h3>
-            <ResponsiveContainer width="100%" height={230}>
-              <BarChart
-                data={d.concepts.filter(m).map((a) => ({
-                  title: a.title,
-                  accuracy: Math.round(100 * (1 - m(a).wrong / m(a).n)),
-                }))}
-              >
-                <XAxis dataKey="title" />
-                <YAxis domain={[0, 100]} />
-                <Tooltip />
-                <Bar
-                  isAnimationActive={false}
-                  maxBarSize={80}
-                  dataKey="accuracy"
-                  fill="#284ed1"
-                />
-              </BarChart>
-            </ResponsiveContainer>
-            <p>
-              {d.vocabulary.filter((v) => v.info.Mastered).length} terms
-              understood · {d.gaps.filter((g) => g.info.resolved).length} gaps
-              improved
-            </p>
-          </article>
-        </>
-      )}
-      <Plan />
     </>
   );
 }

@@ -16,6 +16,8 @@ from .ingest import process, preview, Path, read_image, index_document
 from .agents import ask, key, sources, embedding_model
 from .practice import quiz, grade, videos, timestamp
 from .ml import intervention
+from .study_chat import respond
+from typing import Literal
 
 app = FastAPI()
 ph = PasswordHasher()
@@ -107,6 +109,41 @@ def profile(b: dict, u=Depends(user), s=Depends(db)):
             s.query(c).filter_by(user=u.id).one().info = b[k]
     if b.get("name"):
         u.name = b["name"][:90]
+
+
+class StudyRequest(BaseModel):
+    model_config = {"str_strip_whitespace": True, "extra": "forbid"}
+    message: str = Field(min_length=1, max_length=2000)
+    topic: int | None = Field(default=None, gt=0)
+    gemini: bool = False
+    mode: Literal["Simple English", "Academic English", "Kannada"] = "Simple English"
+
+
+CHAT_LIMIT = 30
+
+
+def study_turns(s, u):
+    return s.query(StudyTurn).filter_by(user=u.id).order_by(StudyTurn.id.desc())
+
+
+@app.get("/api/study-chat")
+def conversation(u=Depends(user), s=Depends(db)):
+    return [row.info for row in study_turns(s, u).limit(CHAT_LIMIT)][::-1]
+
+
+@app.post("/api/study-chat")
+def study_chat(b: StudyRequest, u=Depends(user), s=Depends(db)):
+    history = conversation(u, s)
+    turn = respond(s, u, b, history)
+    add(s, StudyTurn, user=u.id, info=turn)
+    for row in study_turns(s, u).offset(CHAT_LIMIT):
+        s.delete(row)
+    return turn
+
+
+@app.post("/api/study-chat/clear")
+def clear_conversation(u=Depends(user), s=Depends(db)):
+    s.query(StudyTurn).filter_by(user=u.id).delete()
 
 
 @app.post("/api/upload")
@@ -301,34 +338,43 @@ def act(action: str, b: dict, d=Depends(owned), s=Depends(db)):
             steps=steps,
         )
     question = b.get("question", "")[:5000]
-    context = sources(s, d, t, t.title + " " + question)
+    query = question.strip() if action == "teach" else t.title + " " + question
+    context = sources(s, d, t, query or t.title, question_first=action == "teach")
     m = rows(Master).filter_by(topic=t.id).first()
     payload = dict(
         sources=context,
         topic=t.title,
         mode=b.get("mode", "Simple English"),
         profile=s.query(Profile).filter_by(user=d.user).one().info,
-        plan=intervention(m.info if m else None),
         mastery=m.info if m else {},
-        gaps=[r.info for r in rows(Gap).filter_by(topic=t.id).limit(4)],
-        recent_checks=[
-            r.info for r in rows(Result).order_by(Result.id.desc()).limit(2)
-        ],
-        review=[r.info for r in rows(Review).filter_by(topic=t.id)],
-        exam_feedback=[
-            r.info.get("improvement")
-            for r in rows(Exam).filter_by(topic=t.id).order_by(Exam.id.desc()).limit(2)
-        ],
-        history=[
-            r.info
-            for r in rows(Message)
-            .filter_by(topic=t.id)
-            .order_by(Message.id.desc())
-            .limit(5)
-        ],
-        vocabulary=[r.info for r in rows(Vocab).order_by(Vocab.id.desc()).limit(5)],
         question=question,
     )
+    previous = rows(Message).filter_by(topic=t.id).order_by(Message.id.desc())
+    if action == "teach":
+        # Use only the selected conversation for follow-ups. A fresh question
+        # should not inherit an unrelated previous response or quiz.
+        reply_to = b.get("reply_to")
+        if reply_to is not None and not isinstance(reply_to, int):
+            raise HTTPException(422, "Invalid tutor message.")
+        payload["history"] = [
+            dict(question=row.info["question"][:500], answer=row.info["explanation"][:1200])
+            for row in previous.filter(Message.id == reply_to)
+        ] if reply_to else []
+    else:
+        payload.update(
+            plan=intervention(m.info if m else None),
+            gaps=[r.info for r in rows(Gap).filter_by(topic=t.id).limit(4)],
+            recent_checks=[
+                r.info for r in rows(Result).order_by(Result.id.desc()).limit(2)
+            ],
+            review=[r.info for r in rows(Review).filter_by(topic=t.id)],
+            exam_feedback=[
+                r.info.get("improvement")
+                for r in rows(Exam).filter_by(topic=t.id).order_by(Exam.id.desc()).limit(2)
+            ],
+            history=[r.info for r in previous.limit(5)],
+            vocabulary=[r.info for r in rows(Vocab).order_by(Vocab.id.desc()).limit(5)],
+        )
     if action == "prompt":
         x = ask("prompt", dict(**payload, marks=b["marks"], kind=b["kind"]))
         return dump(
@@ -399,10 +445,11 @@ def act(action: str, b: dict, d=Depends(owned), s=Depends(db)):
             )
         )
     if action in ["teach", "gap", "revision"]:
+        lock_text = question if action == "teach" else question + " " + t.title
         locks = [
             r.word
             for r in rows(Term).filter_by(page=t.page)
-            if r.word.lower() in (question + " " + t.title).lower()
+            if r.word.lower() in lock_text.lower()
         ][:4]
         image = (
             preview(d, t.page).read_bytes()

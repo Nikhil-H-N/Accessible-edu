@@ -5,8 +5,6 @@ import {
   CirclePlay,
   BookOpen,
   Languages,
-  Eye,
-  EyeOff,
   GraduationCap,
   Accessibility,
 } from "lucide-react";
@@ -61,8 +59,8 @@ export function Art() {
         </div>
         <h3>What is a router?</h3>
         <p lang="kn">
-          <strong>Router</strong> ಒಂದು ಜಾಲದಿಂದ ಇನ್ನೊಂದು ಜಾಲಕ್ಕೆ ಡೇಟಾ
-          ಪ್ಯಾಕೆಟ್‌ಗಳನ್ನು ಕಳುಹಿಸುತ್ತದೆ.
+          <strong>Router</strong> ಒಂದು ಜಾಲದಿಂದ ಇನ್ನೊಂದು ಜಾಲಕ್ಕೆ ಡೇಟಾ ಪ್ಯಾಕೆಟ್‌ಗಳನ್ನು
+          ಕಳುಹಿಸುತ್ತದೆ.
         </p>
         <div className="hero-card-divider" />
         <small>ENGLISH DEFINITION</small>
@@ -202,57 +200,109 @@ export function Landing() {
   );
 }
 export function Auth({ signup }) {
-  let { run, refresh, nav, busy } = useApp(),
-    [show, toggle] = useState(false);
+  const { refresh, nav, access } = useApp();
+  const [show, toggle] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(event) {
+    event.preventDefault();
+    if (submitting) return;
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    data.email = data.email.trim();
+    if (signup) data.name = data.name.trim();
+    setSubmitting(true);
+    setError("");
+    try {
+      await api("auth/" + (signup ? "signup" : "login"), data);
+      const u = await refresh();
+      nav(u.profile.done ? "/dashboard" : "/welcome", { replace: true });
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
-    <div className="wrap split">
-      <div className="poster">
-        <Art />
-        <h2>Learn at your own pace.</h2>
-      </div>
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          let data = Object.fromEntries(new FormData(e.target));
-          run(async () => {
-            await api("auth/" + (signup ? "signup" : "login"), data);
-            let u = await refresh();
-            nav(u.profile.done ? "/dashboard" : "/welcome");
-          });
-        }}
-      >
-        <small>STUDENT ACCOUNT</small>
-        <h2>{signup ? "Create your account" : "Welcome back"}</h2>
+    <div className="account-page">
+      <header>
+        <Link to="/">VidyaBridge AI</Link>
+        <button
+          type="button"
+          aria-label="Accessibility settings"
+          onClick={access}
+        >
+          Accessibility
+        </button>
+      </header>
+      <form onSubmit={submit} aria-labelledby="account-heading">
+        <h1 id="account-heading">
+          {signup ? "Create your account" : "Sign in"}
+        </h1>
         {signup && (
-          <label>
-            Full name
-            <input required name="name" autoComplete="name" />
-          </label>
+          <div>
+            <label htmlFor="account-name">Full name</label>
+            <input
+              id="account-name"
+              required
+              name="name"
+              autoComplete="name"
+              maxLength={90}
+            />
+          </div>
         )}
-        <label>
-          Email
-          <input required type="email" name="email" autoComplete="email" />
-        </label>
-        <label>
-          Password
+        <div>
+          <label htmlFor="account-email">Email address</label>
           <input
+            id="account-email"
+            required
+            type="email"
+            name="email"
+            autoComplete="username"
+            maxLength={254}
+          />
+        </div>
+        <div>
+          <div className="password-label">
+            <label htmlFor="account-password">Password</label>
+            <button
+              type="button"
+              aria-label={show ? "Hide password" : "Show password"}
+              aria-controls="account-password"
+              onClick={() => toggle(!show)}
+            >
+              {show ? "Hide" : "Show"}
+            </button>
+          </div>
+          <input
+            id="account-password"
             required
             type={show ? "text" : "password"}
             name="password"
             minLength={8}
-            placeholder="At least 8 characters"
+            maxLength={256}
+            autoComplete={signup ? "new-password" : "current-password"}
+            aria-describedby={signup ? "password-hint" : undefined}
           />
-        </label>
-        <button type="button" onClick={() => toggle(!show)}>
-          {show ? <EyeOff /> : <Eye />}
-          {show ? "Hide" : "Show"} password
+          {signup && <p id="password-hint">Use at least 8 characters.</p>}
+        </div>
+        {error && <p role="alert">{error}</p>}
+        <button type="submit" disabled={submitting} className="primary">
+          {submitting
+            ? signup
+              ? "Creating account…"
+              : "Signing in…"
+            : signup
+              ? "Create account"
+              : "Sign in"}
         </button>
-        <button disabled={busy} className="primary">
-          {signup ? "Create account" : "Sign in"} <ArrowRight />
-        </button>
-        <Link to={signup ? "/signin" : "/signup"}>
-          {signup ? "Already registered? Sign in" : "Create an account"}
-        </Link>
+        <p className="account-switch">
+          {signup ? "Already have an account?" : "Don’t have an account?"}{" "}
+          <Link to={signup ? "/signin" : "/signup"}>
+            {signup ? "Sign in" : "Create an account"}
+          </Link>
+        </p>
       </form>
     </div>
   );
@@ -359,7 +409,11 @@ export function Profile({ wizard = false }) {
             .map(([k, v]) => (
               <p key={k}>
                 {k === "name" ? "Name" : k} ·{" "}
-                <span style={k === "name" ? { textTransform: "capitalize" } : undefined}>
+                <span
+                  style={
+                    k === "name" ? { textTransform: "capitalize" } : undefined
+                  }
+                >
                   {v}
                 </span>
               </p>

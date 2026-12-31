@@ -330,6 +330,9 @@ dialog,
 .welcome button:not(.primary):hover {
   background: rgba(255, 255, 255, 0.22);
 }
+.welcome button + button {
+  margin: 0.5rem 0 0 0.5rem;
+}
 .welcome .ring b {
   color: #0f1d36;
 }
@@ -855,35 +858,70 @@ summary {
   cursor: pointer;
   font-weight: 700;
 }
-.panels {
-  display: flex;
-  gap: 0.8rem;
+.tutor-history {
+  max-height: 80dvh;
+  overflow: auto;
 }
-.toc {
-  flex: 0 0 185px;
-  padding: 0.8rem;
-}
-.toc button {
+.tutor-history > button {
+  display: block;
   width: 100%;
-  justify-content: flex-start;
   text-align: left;
-  font-size: 0.88rem;
-  font-weight: 560;
-  margin-bottom: 0.45rem;
-  border-radius: 10px;
+  margin-top: 0.6rem;
 }
-.toc button.active {
-  background: var(--light);
-  color: var(--blue);
-  border-color: #c7d7fe;
-  font-weight: 680;
+.tutor-history > button span {
+  display: block;
+  font-weight: 450;
+  color: var(--muted);
+  font-size: 0.82rem;
 }
-.chat,
-.reader {
-  flex: 1;
+.personal-chat .plain,
+.personal-chat .assistant-text button {
+  padding: 0.25rem 0.4rem;
+  font-size: 0.8rem;
 }
-.reader {
-  flex: 1.3;
+.personal-log {
+  margin-top: 0.8rem;
+  max-height: clamp(15rem, 40dvh, 32rem);
+  overflow-y: auto;
+  padding: 0.25rem;
+  scrollbar-width: thin;
+}
+.assistant-text,
+.student-text {
+  background: #f4f7fc;
+  padding: 0.85rem 1rem;
+  border-radius: 16px 16px 16px 3px;
+  font-size: 0.95rem;
+}
+.chat-intro h3,
+.chat-intro p,
+.assistant-text p {
+  margin: 0 0 0.4rem;
+}
+.assistant-text p,
+.student-text {
+  white-space: pre-wrap;
+}
+.personal-chat .student-text {
+  width: fit-content;
+  max-width: 90%;
+  margin: 0.9rem 0 0.6rem auto;
+  border-radius: 16px 16px 3px 16px;
+  color: white;
+  background: var(--blue);
+}
+.chat-options {
+  margin-top: 0.75rem;
+}
+.chat-options select {
+  font-size: 0.84rem;
+  min-width: min(155px, 100%);
+  padding-block: 0.45rem;
+}
+.personal-chat .chat-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 0.7rem 0 0;
 }
 .prose {
   white-space: pre-wrap;
@@ -895,7 +933,11 @@ summary {
   display: inline;
   padding: 0;
   border: none;
-  background: #ffedb1;
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+  text-decoration: underline dotted #7e98d9;
+  text-underline-offset: 0.22em;
   border-radius: 2px;
 }
 .chat .row button,
@@ -987,15 +1029,6 @@ article > a + button {
   nav {
     display: none;
   }
-  .panels {
-    flex-wrap: wrap;
-  }
-  .toc {
-    flex-basis: 100%;
-  }
-  .toc button {
-    width: auto;
-  }
   .hero .row {
     font-size: 0.88rem;
   }
@@ -1068,9 +1101,6 @@ article > a + button {
   }
   .welcome .art {
     max-width: 220px;
-  }
-  .panels {
-    display: block;
   }
   .body header strong,
   .plain span {

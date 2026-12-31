@@ -1,4 +1,19 @@
 import React, { useEffect, useState, useRef } from "react";
+import { PersonalChat } from "./PersonalChat";
+import {
+  History,
+  X,
+  List,
+  BookOpen,
+  MessagesSquare,
+  ChevronLeft,
+  ChevronRight,
+  Bookmark,
+  Maximize2,
+  PanelRightOpen,
+  FileText,
+  GraduationCap,
+} from "lucide-react";
 import { ReactFlow, Background, Controls } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 import {
@@ -68,22 +83,140 @@ function Pdf({ n }) {
     </div>
   );
 }
+function TutorHistory({ history, topic, select }) {
+  const dialog = useRef(null);
+  return (
+    <>
+      <button onClick={() => dialog.current.showModal()}>
+        <History /> History
+      </button>
+      <dialog ref={dialog} className="tutor-history" aria-label="Tutor history">
+        <div className="row spread">
+          <h3>History</h3>
+          <button
+            aria-label="Close history"
+            onClick={() => dialog.current.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <p>{topic.title}</p>
+        {!history.length && <p>No questions yet for this topic.</p>}
+        {history
+          .slice()
+          .reverse()
+          .map(({ id, at, info }) => (
+            <button
+              key={id}
+              onClick={() => {
+                select(id);
+                dialog.current.close();
+              }}
+            >
+              {info.question}
+              <span>
+                {new Date(at * 1000).toLocaleString()} · {info.mode}
+              </span>
+            </button>
+          ))}
+      </dialog>
+    </>
+  );
+}
+function Contents({ tutor }) {
+  const { d, t, go } = useApp();
+  const dialog = useRef(null);
+  const [query, setQuery] = useState("");
+  const items = d.concepts.filter((item) =>
+    (item.page + " " + item.title)
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  );
+  return (
+    <>
+      <button onClick={() => dialog.current.showModal()}>
+        <List /> Contents
+      </button>
+      <dialog
+        className="contents-dialog"
+        aria-label="Contents"
+        ref={dialog}
+        onClose={() => setQuery("")}
+      >
+        <div className="row spread">
+          <h3>Contents</h3>
+          <button
+            aria-label="Close contents"
+            onClick={() => dialog.current.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <input
+          type="search"
+          aria-label="Find a topic"
+          placeholder="Find a topic or page"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        {!items.length && <p>No matching topics.</p>}
+        {items.map((item) => (
+          <button
+            key={item.id}
+            aria-current={item.id === t.id ? "page" : undefined}
+            onClick={() => {
+              dialog.current.close();
+              go(tutor ? "tutor" : "study", item);
+            }}
+          >
+            <span>p. {item.page}</span>
+            {item.title}
+          </button>
+        ))}
+      </dialog>
+    </>
+  );
+}
 export function Study({ tutor = false }) {
-  let { d, t, act, mode, M, run, go, busy } = useApp(),
+  let { d, t, act, mode, M, run, go, busy, tutorMessage, setTutorMessage } =
+      useApp(),
     [q, Q] = useState(""),
     [pdf, P] = useState(false),
-    [left, L] = useState(!tutor),
     [right, R] = useState(true),
+    [mobileChat, showMobileChat] = useState(
+      new URLSearchParams(location.search).has("chat"),
+    ),
+    [personal, setPersonal] = useState(!tutor),
     [selection, S] = useState("");
+  const index = d.concepts.findIndex((item) => item.id === t.id);
+  const view = tutor
+    ? "single"
+    : !right
+      ? "focused"
+      : mobileChat
+        ? "with-chat"
+        : "with-reader";
+  useEffect(() => {
+    S("");
+  }, [t.id]);
   let p = d.pages.find((x) => x.num === t.page),
     history = d.messages.filter((a) => a.topic === t.id),
+    selected = history.find((a) => a.id === tutorMessage),
+    x = selected?.info,
     terms = d.terms.filter((a) => a.page === t.page),
     ask = (question, role = "teach") =>
       run(async () => {
-        await act(role, { question, visual: question.includes("diagram") });
+        await act(role, {
+          question,
+          visual: question.includes("diagram"),
+          reply_to: selected?.id ?? null,
+        });
         Q("");
       });
-  let parts = [p.body];
+  const body = p.body.trim();
+  const heading = body.split("\n", 1)[0].trim();
+  const omitTitle = heading.toLowerCase() === t.title.trim().toLowerCase();
+  let parts = [omitTitle ? body.slice(heading.length).trimStart() : body];
   for (let term of terms)
     parts = parts.flatMap((x) =>
       typeof x === "string"
@@ -91,177 +224,306 @@ export function Study({ tutor = false }) {
         : x,
     );
   return (
-    <>
-      <div className="toolbar-card">
-        <div className="toolbar-fields">
+    <div className={"study-layout " + view}>
+      <div className="study-tools">
+        <div className="study-material">
+          <BookOpen size={20} />
           <MaterialSelect />
-          <Topics />
         </div>
-        <div className="toolbar-actions">
-          <button onClick={() => L(!left)}>
-            {left ? "Hide" : "Show"} chapters
-          </button>
-          <button onClick={() => R(!right)}>
-            {right ? "Focus reading" : "Show tutor"}
-          </button>
-        </div>
-      </div>
-      <div className="panels">
-        {left && (
-          <article className="toc">
-            <h3>Contents</h3>
-            {d.concepts.map((x) => (
-              <button
-                className={x.id === t.id ? "active" : ""}
-                key={x.id}
-                onClick={() => go(tutor ? "tutor" : "study", x)}
-              >
-                {x.page} · {x.title}
-              </button>
-            ))}
-          </article>
+        {tutor && <Topics />}
+        <Contents tutor={tutor} />
+        <button
+          className="focus-reading"
+          onClick={() => {
+            R(!right);
+            showMobileChat(false);
+          }}
+        >
+          {right ? (
+            <>
+              <Maximize2 /> Focus reading
+            </>
+          ) : (
+            <>
+              <PanelRightOpen /> Show chat
+            </>
+          )}
+        </button>
+        {!tutor && (
+          <div
+            className="study-mobile-tabs"
+            role="group"
+            aria-label="Study view"
+          >
+            <button
+              aria-pressed={!mobileChat}
+              onClick={() => showMobileChat(false)}
+            >
+              <BookOpen /> Read
+            </button>
+            <button
+              className="jump-chat"
+              aria-pressed={mobileChat}
+              onClick={() => {
+                R(true);
+                showMobileChat(true);
+              }}
+            >
+              <MessagesSquare /> Chat
+            </button>
+          </div>
         )}
+      </div>
+      <div className="study-panes">
         {(!tutor || !right) && (
-          <article className="reader">
-            <div className="row">
+          <article className="reader" aria-label="Reader">
+            <div className="reading-tools">
               <Source n={p.num} />
               {d.pdf && (
                 <button onClick={() => P(!pdf)}>
-                  {pdf ? "Reading mode" : "View PDF"}
+                  <FileText /> {pdf ? "Text" : "View PDF"}
                 </button>
               )}
               <Read text={p.body} />
-              <button onClick={() => run(() => act("save", { page: p.num }))}>
-                Bookmark
+              <button
+                aria-label="Bookmark"
+                title="Bookmark"
+                disabled={d.saved.some((a) => a.info.page === p.num)}
+                onClick={() => run(() => act("save", { page: p.num }))}
+              >
+                <Bookmark
+                  fill={
+                    d.saved.some((a) => a.info.page === p.num)
+                      ? "currentColor"
+                      : "none"
+                  }
+                />
               </button>
             </div>
-            {pdf ? (
-              <Pdf n={p.num} />
-            ) : (
-              <div
-                className="prose"
-                onMouseUp={() => S(window.getSelection().toString())}
-              >
-                {parts.map((x, i) =>
-                  typeof x === "string" ? (
-                    x
-                  ) : (
-                    <button
-                      className="term"
-                      key={i}
-                      onClick={() => {
-                        R(true);
-                        ask("Define " + x.word);
-                      }}
-                    >
-                      {x.word}
-                    </button>
-                  ),
-                )}
-              </div>
-            )}
-            {selection && (
+            <div key={t.id} className="reading-body" tabIndex={0}>
+              {pdf ? (
+                <Pdf n={p.num} />
+              ) : (
+                <>
+                  <h2>{t.title}</h2>
+                  <div
+                    className="prose"
+                    onMouseUp={() => S(window.getSelection().toString())}
+                  >
+                    {parts.map((x, i) =>
+                      typeof x === "string" ? (
+                        x
+                      ) : (
+                        <button
+                          className="term"
+                          key={i}
+                          onClick={() => {
+                            R(true);
+                            showMobileChat(true);
+                            setPersonal(false);
+                            ask("Define " + x.word);
+                          }}
+                        >
+                          {x.word}
+                        </button>
+                      ),
+                    )}
+                  </div>
+                </>
+              )}
+              {selection && (
+                <button
+                  onClick={() => {
+                    R(true);
+                    showMobileChat(true);
+                    setPersonal(false);
+                    ask("Explain " + selection);
+                  }}
+                >
+                  Explain selection
+                </button>
+              )}
+            </div>
+            <div className="topic-pager">
               <button
-                onClick={() => {
-                  R(true);
-                  ask("Explain " + selection);
-                }}
+                disabled={index === 0}
+                onClick={() =>
+                  go(tutor ? "tutor" : "study", d.concepts[index - 1])
+                }
               >
-                Explain selection
+                <ChevronLeft /> Previous
               </button>
-            )}
+              <span>
+                Topic {index + 1} of {d.concepts.length}
+              </span>
+              <button
+                disabled={index + 1 === d.concepts.length}
+                onClick={() =>
+                  go(tutor ? "tutor" : "study", d.concepts[index + 1])
+                }
+              >
+                Next <ChevronRight />
+              </button>
+            </div>
           </article>
         )}
-        {right && (
+        {(right || !tutor) && (
           <article className="chat">
-            <small>PERSONAL TUTOR</small>
-            <h3>{t.title}</h3>
-            <p>{t.next}</p>
-            {history.map(({ id, info: x }) => (
-              <section className="message" key={id}>
-                <b>{x.question}</b>
-                <p className="prose" lang={x.mode === "Kannada" ? "kn" : "en"}>
-                  {x.explanation}
-                </p>
-                {x.pages.map((n) => (
-                  <Source key={n} n={n} />
-                ))}
-                <div className="row">
-                  <Read text={x.explanation} />
-                  <button
-                    onClick={() => run(() => act("save", { message: id }))}
-                  >
-                    {d.saved.some((a) => a.info.message === id)
-                      ? "Saved"
-                      : "Save"}
-                  </button>
-                  <button onClick={() => ask(x.question)}>Regenerate</button>
-                </div>
-                <button onClick={() => Q(x.follow_up)}>{x.follow_up}</button>
-              </section>
-            ))}
-            <div className="mode-row">
-              <small>EXPLANATION MODE</small>
+            <div className="row spread study-switch">
               <div
-                className="segmented"
+                className="study-tabs"
                 role="group"
-                aria-label="Explanation mode"
+                aria-label="Study assistant"
               >
-                {modes.map((m) => (
-                  <button
-                    type="button"
-                    key={m}
-                    className={mode === m ? "active" : ""}
-                    onClick={() => M(m)}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="chip-row">
-              {[
-                "Explain this concept",
-                "Simplify",
-                "Indian analogy",
-                "Worked example",
-                "Draw a text diagram",
-                "Mathematical explanation",
-                "Step by step",
-                "Application",
-                "Ask me a question",
-              ].map((x) => (
-                <button key={x} disabled={busy} onClick={() => ask(x)}>
-                  {x}
-                </button>
-              ))}
-            </div>
-            <textarea
-              aria-label="Ask your tutor"
-              placeholder="What would you like to understand?"
-              value={q}
-              onChange={(e) => Q(e.target.value)}
-            />
-            <div className="composer-actions">
-              <div className="row">
-                <MicButton set={Q} kn={mode === "Kannada"} />
                 <button
-                  className="primary"
-                  disabled={!q.trim() || busy}
-                  onClick={() => ask(q)}
+                  aria-pressed={personal}
+                  className={personal ? "active" : ""}
+                  onClick={() => setPersonal(true)}
                 >
-                  Ask tutor
+                  <MessagesSquare /> Personal chat
+                </button>
+                <button
+                  aria-pressed={!personal}
+                  className={!personal ? "active" : ""}
+                  onClick={() => setPersonal(false)}
+                >
+                  <GraduationCap /> Topic tutor
                 </button>
               </div>
-              <div className="row">
-                <button onClick={() => go("quiz")}>Practise</button>
-                <button onClick={() => go("settings")}>Memory settings</button>
+              {!personal && (
+                <TutorHistory
+                  history={history}
+                  topic={t}
+                  select={setTutorMessage}
+                />
+              )}
+            </div>
+            <div hidden={!personal} className="chat-slot">
+              <PersonalChat />
+            </div>
+            <div hidden={personal} className="topic-slot">
+              <h3>{t.title}</h3>
+              <p>{t.next}</p>
+              {selected && (
+                <section className="message" key={selected.id}>
+                  <div className="row spread">
+                    <b>{x.question}</b>
+                    <button
+                      aria-label="Dismiss answer"
+                      onClick={() => setTutorMessage(null)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                  <p
+                    className="prose"
+                    lang={x.mode === "Kannada" ? "kn" : "en"}
+                  >
+                    {x.explanation}
+                  </p>
+                  {x.note_evidence && (
+                    <div className="note">
+                      <b>From your notes</b>
+                      <p lang={x.mode === "Kannada" ? "kn" : "en"}>
+                        {x.note_evidence}
+                      </p>
+                    </div>
+                  )}
+                  {x.pages.map((n) => (
+                    <Source key={n} n={n} />
+                  ))}
+                  <div className="row">
+                    <Read
+                      text={[x.explanation, x.note_evidence]
+                        .filter(Boolean)
+                        .join(" ")}
+                    />
+                    <button
+                      onClick={() =>
+                        run(() => act("save", { message: selected.id }))
+                      }
+                    >
+                      {d.saved.some((a) => a.info.message === selected.id)
+                        ? "Saved"
+                        : "Save"}
+                    </button>
+                    <button onClick={() => ask(x.question)}>Regenerate</button>
+                  </div>
+                  {x.follow_up && (
+                    <button onClick={() => Q(x.follow_up)}>
+                      {x.follow_up}
+                    </button>
+                  )}
+                </section>
+              )}
+              <div className="mode-row">
+                <small>EXPLANATION MODE</small>
+                <div
+                  className="segmented"
+                  role="group"
+                  aria-label="Explanation mode"
+                >
+                  {modes.map((m) => (
+                    <button
+                      type="button"
+                      key={m}
+                      className={mode === m ? "active" : ""}
+                      onClick={() => M(m)}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <details className="tutor-prompts">
+                <summary>Suggested questions</summary>
+                <div className="chip-row">
+                  {[
+                    "Explain this concept",
+                    "Simplify",
+                    "Indian analogy",
+                    "Worked example",
+                    "Draw a text diagram",
+                    "Mathematical explanation",
+                    "Step by step",
+                    "Application",
+                    "Ask me a question",
+                  ].map((x) => (
+                    <button key={x} disabled={busy} onClick={() => ask(x)}>
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              </details>
+              <textarea
+                aria-label="Ask your tutor"
+                placeholder="What would you like to understand?"
+                value={q}
+                onChange={(e) => Q(e.target.value)}
+              />
+              <div className="composer-actions">
+                <div className="row">
+                  <MicButton set={Q} kn={mode === "Kannada"} />
+                  <button
+                    className="primary"
+                    disabled={!q.trim() || busy}
+                    onClick={() => ask(q)}
+                  >
+                    Ask tutor
+                  </button>
+                </div>
+                <div className="row">
+                  <button onClick={() => go("quiz")}>Practise</button>
+                  <button onClick={() => go("settings")}>
+                    Memory settings
+                  </button>
+                </div>
               </div>
             </div>
           </article>
         )}
       </div>
-    </>
+    </div>
   );
 }
 export function Glossary() {

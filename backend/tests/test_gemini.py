@@ -77,6 +77,65 @@ def test_quota_and_missing_key(monkeypatch):
         assert "secret" not in ex.value.detail
 
 
+def test_tutor_answers_the_question(monkeypatch):
+    from app.agents import TutorAnswer
+
+    monkeypatch.setenv("GEMINI_MIN_INTERVAL_SEC", "0")
+    page = (
+        "Network configuration includes several protocols and parameters. "
+        "For automated network configuration, the client can use DHCP."
+    )
+    direct = TutorAnswer(
+        explanation="DHCP (Dynamic Host Configuration Protocol) automatically assigns "
+        "network settings. For example, your home router leases your phone an IP "
+        "address when you join Wi-Fi.",
+        note_evidence="The notes mention DHCP for automatic configuration.",
+        follow_up="How does a lease work?",
+        pages=[4],
+    )
+    with patch("app.agents.client") as client:
+        generate = client.return_value.models.generate_content
+        answers = [
+            direct.model_copy(update={"explanation": page}),
+            direct.model_copy(update={"pages": [99]}),
+            direct,
+        ]
+        from unittest.mock import Mock
+        generate.side_effect = [Mock(text=x.model_dump_json()) for x in answers]
+        result = ask("teach", dict(sources={4: page}, question="What is DHCP?"))
+        assert result == direct.model_dump()
+        assert generate.call_count == 3
+        instructions = generate.call_args.kwargs["config"].system_instruction
+        assert "first sentence" in instructions and "established subject knowledge" in instructions
+        assert "Use only the supplied evidence" not in instructions
+
+
+def test_tutor_selects_evidence_and_history(monkeypatch):
+    from app.db import Session, add, Chunk
+
+    monkeypatch.chdir(tmp.name)
+    post("auth/signup", name="Tara", email="tutor@example.org", password="example-pass")
+    doc = c.post("/api/upload", files={"file": ("network.pdf", sample())}).json()["id"]
+    base = f"doc/{doc}"
+    topic = c.get("/api/" + base).json()["concepts"][0]["id"]
+    with Session.begin() as s:
+        for i in range(6):
+            add(s, Chunk, doc=doc, page=1, body=f"Unrelated heading {i}")
+        add(s, Chunk, doc=doc, page=1, body="DHCP provides configuration.")
+    with patch("app.main.ask", return_value=dict(
+        explanation="An answer", follow_up="More?", pages=[1],
+    )) as model:
+        first = post(base + "/teach", topic=topic, question="What is DHCP?")
+        assert model.call_args.args[1]["sources"][1].strip().startswith("DHCP")
+        post(base + "/teach", topic=topic, question="Explain routing")
+        assert model.call_args.args[1]["history"] == []
+        post(base + "/teach", topic=topic, question="Explain more", reply_to=first["id"])
+        assert model.call_args.args[1]["history"] == [
+            {"question": "What is DHCP?", "answer": "An answer"}
+        ]
+        assert len(c.get("/api/" + base).json()["messages"]) == 3
+
+
 def test_reindex(monkeypatch):
     monkeypatch.chdir(tmp.name)
     post(

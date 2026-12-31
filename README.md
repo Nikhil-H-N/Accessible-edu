@@ -35,12 +35,24 @@ Without keys the server supports accounts, text-based material, keyword practice
 
 SQLite is the default. For PostgreSQL provision the vector extension first and use a postgresql+psycopg:// connection URL. Run migrations on the chosen database. Local uploads are under backend/uploads. Run from the backend directory. Do not expose this development server publicly.
 
+## Personal chat, tutoring and quizzes
+
+Open **Study space** and upload a PDF or choose **Select notes from library** to search your saved material by title or subject. Personal chat opens when the document is ready. For new uploads in other supported formats, use **Upload material**.
+
+Chat uses the existing profile and checks the current topic, recent activity, assessment results, review dates and Bayesian knowledge tracing estimates across the signed-in student's materials. A nearest-neighbor classifier trained on fixed examples interprets study requests. Local ML uses English study prompts and TF-IDF to find passages. It does not train on private conversations.
+
+When a Gemini key is configured, personal chat defaults to Gemini + ML. Sending a message in that mode shares the message, first name, selected education and goal fields, study context, relevant note excerpts and up to five previous Gemini exchanges with Google. Choose **Local ML** to keep the chat on the app server. The browser remembers that choice per account. Personal chat keeps the last 30 exchanges across materials. **Clear chat** removes those exchanges. Clearing or deleting an individual document does not remove personal chat.
+
+**AI tutor** answers a specific question using general subject knowledge and separates evidence from the selected notes. Its **History** button opens previous questions for the current topic. Select an answer to ask a follow-up.
+
+**Assessments** requests the quiz in one Gemini call. If generation fails, the app tries English keyword practice and shows a notice. You can also start keyword practice directly. For a cover page or diagram with little text, choose Document coverage to draw from other pages.
+
 ## Demonstration
 
 1. Try the landing page language switch and reading controls. Register a temporary account and select your learning goals.
 2. Upload sample.pdf as Computer Networks. Inspect the extracted chapter headings and source pages. With credentials, allow time for structured analysis.
 3. Take a three-question assessment and inspect the answer evidence, estimated mastery and study plan. Repeat checks before discussing possible gaps.
-4. Open a topic in Study workspace. Switch to the original PDF. With AI enabled request an analogy, explicitly select Kannada, check cited pages and save a response.
+4. Open a topic in Study space. Switch to the original PDF. With AI enabled, choose Topic tutor, request an analogy, explicitly select Kannada, check cited pages and save a response.
 5. In Exam coach generate a five-mark prompt. Submit a short draft, review the separate dimensions and rewrite. Upload a separate clear labelled diagram to demonstrate vision and graph traversal. Use authorised VTT or SRT captions for video matching.
 6. Review the revision queue, sign out and sign back in. Use Settings to clear history per document or My library to delete a document.
 

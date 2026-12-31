@@ -10,93 +10,117 @@ _META_LINE_RE = re.compile(
 )
 
 
+def keyword_items(targets, pages, count):
+    """Build distinct blanks in coverage order, skipping sparse pages."""
+    candidates = {}
+    for topic in targets:
+        if topic.page in candidates:
+            continue
+        lines = [
+            line.strip() for line in re.split(r"[.!?\n]", pages[topic.page])
+            if len(line.strip()) >= 20 and not _META_LINE_RE.search(line)
+        ]
+        pool = [
+            (line, word)
+            for line in lines
+            for word in set(re.findall(r"\b[a-zA-Z]{4,}\b|\b[A-Z]{2,3}\b", line))
+            if word.lower() not in {"this", "that", "with", "from", "into", "have", "which", "their"}
+        ]
+        random.shuffle(pool)
+        words = {w.casefold(): w for _, w in pool}
+        if len(words) >= 4:
+            candidates[topic.page] = (pool, words)
+
+    seen, pairs = set(), []
+    while len(pairs) < count:
+        before = len(pairs)
+        for topic in targets:
+            if topic.page not in candidates:
+                continue
+            pool, words = candidates[topic.page]
+            while pool:
+                line, word = pool.pop()
+                question = re.sub(r"\b" + re.escape(word) + r"\b", "____", line)
+                if question in seen:
+                    continue
+                seen.add(question)
+                options = random.sample([v for k, v in words.items() if k != word.casefold()], 3)
+                options.append(word)
+                random.shuffle(options)
+                pairs.append((topic, dict(
+                    question=question, options=options, correct=options.index(word), reason=line,
+                )))
+                break
+            if len(pairs) == count:
+                break
+        if len(pairs) == before:
+            break
+    return pairs
+
+
+def diagnostic_items(s, targets, pages, count, settings):
+    chosen = [targets[i % len(targets)] for i in range(count)]
+    mastery = {m.topic: m.info for m in s.query(Master).filter_by(doc=chosen[0].doc)}
+    prompts = [
+        dict(topic=a.title, page=a.page, mastery=mastery.get(a.id, {}))
+        for a in chosen
+    ]
+    mode = settings.get("mode", "Simple English")
+    if count == 1:
+        item = ask("quiz", dict(
+            **prompts[0], mode=mode, settings=settings, source=pages[chosen[0].page][:11000],
+        ))
+        return [(chosen[0], item)]
+    result = ask("quiz_batch", dict(
+        mode=mode, settings=settings, targets=prompts,
+        sources={a.page: pages[a.page][:6000] for a in chosen},
+    ))
+    return list(zip(chosen, result["items"], strict=True))
+
+
 def quiz(s, d, t, b):
-    pool = s.query(Topic).filter_by(doc=d.id).all()
+    pool = s.query(Topic).filter_by(doc=d.id).order_by(Topic.id).all()
     targets = (
         [t]
         if b.get("scope") == "Topic"
         else [r for r in pool if b.get("scope") != "Chapter" or r.chapter == t.chapter]
     )
     if b.get("kind") == "Prerequisite":
-        foundations = [
-            s.get(Topic, e.src) for e in s.query(Edge).filter_by(doc=d.id, dst=t.id)
-        ]
-        if foundations:
-            targets = foundations
-    mode = b.get("mode", "Simple English")
-    if not key():
-        mode = "Simple English"
-        b["mode"] = mode
-    targets.sort(key=lambda r: r.id != t.id)
+        foundations = {e.src for e in s.query(Edge).filter_by(doc=d.id, dst=t.id)}
+        targets = [r for r in pool if r.id in foundations] or targets
+    try:
+        count = min(12, max(1, int(b.get("count", 3))))
+    except (TypeError, ValueError):
+        raise HTTPException(422, "Choose a valid number of questions.")
+    pages = dict(s.query(Page.num, Page.body).filter_by(doc=d.id).all())
+    targets = [a for a in targets if pages.get(a.page, "").strip()]
+    targets.sort(key=lambda a: a.id != t.id)
+    # Prefer content over covers and section dividers, within the requested scope.
+    substantial = [a for a in targets if len(pages[a.page].strip()) >= 80]
+    pairs, notices = [], []
+    if key() and targets and not b.get("local"):
+        try:
+            pairs = diagnostic_items(s, substantial or targets, pages, count, b)
+        except HTTPException as exc:
+            if exc.status_code not in (502, 503):
+                raise
+            notices.append("AI questions were unavailable. Using English keyword practice.")
+    if not pairs:
+        pairs = keyword_items(targets, pages, count)
+        b = {**b, "mode": "Simple English", "local": True}
+    if not pairs:
+        raise HTTPException(
+            422, "Too little usable text in this selection. Choose Document coverage or material with more English text."
+        )
+    if len(pairs) < count:
+        notices.append(f"Only {len(pairs)} distinct questions could be made from this selection.")
+
     q = add(s, Quiz, doc=d.id, topic=t.id, info=b)
     out = []
-    for i in range(min(12, max(1, int(b.get("count", 3))))):
-        a = targets[i % len(targets)]
-        body = s.query(Page).filter_by(doc=d.id, num=a.page).one().body
-        m = s.query(Master).filter_by(topic=a.id).first()
-        if key():
-            locks = [
-                r.word
-                for r in s.query(Term).filter_by(doc=d.id, page=a.page).limit(6)
-            ]
-            x = ask(
-                "quiz",
-                dict(
-                    topic=a.title,
-                    mode=mode,
-                    source=body[:11000],
-                    settings=b,
-                    mastery=m.info if m else {},
-                    previous=[o["question"] for o in out],
-                    instruction=(
-                        "Adapt to mastery and avoid repeats. "
-                        "Test actual concept understanding (definitions, how things work, protocols, comparisons, scenarios, cause/effect, or problem-solving). "
-                        "Never ask which module, chapter, unit, section, slide, or page number a topic belongs to, or any syllabus/table-of-contents numbering."
-                        + (
-                            " Write the question stem, all four answer options, and the explanation (reason) in Kannada script (ಕನ್ನಡ), keeping core English technical terms verbatim in English."
-                            if mode == "Kannada"
-                            else ""
-                        )
-                    ),
-                ),
-                locks=locks,
-            )
-        else:
-            all_sentences = [l for l in re.split(r"[.!?\n]", body) if len(l) > 22]
-            sentences = [l for l in all_sentences if not _META_LINE_RE.search(l)] or all_sentences
-            candidates = [
-                (l, w)
-                for l in sentences
-                for w in set(re.findall(r"\b[A-Za-z]{4,}\b", l))
-            ]
-            random.shuffle(candidates)
-            opts = set(re.findall(r"\b[A-Za-z]{4,}\b", body))
-            if len(opts) < 4 or not candidates:
-                raise HTTPException(
-                    422,
-                    "Need more English text for keyword practice. Add Gemini for diagnostics.",
-                )
-            l, w = next(
-                (
-                    (line, word)
-                    for line, word in candidates
-                    if line.replace(word, "____") not in [o["question"] for o in out]
-                ),
-                candidates[0],
-            )
-            options = random.sample(sorted(opts - {w}), 3) + [w]
-            random.shuffle(options)
-            x = dict(
-                question=l.replace(w, "____"),
-                options=options,
-                correct=options.index(w),
-                reason=l,
-            )
+    for a, x in pairs:
         row = add(s, Question, doc=d.id, topic=a.id, quiz=q.id, info=x)
-        out.append(
-            dict(id=row.id, question=x["question"], options=x["options"], page=a.page)
-        )
-    return dict(id=q.id, items=out)
+        out.append(dict(id=row.id, question=x["question"], options=x["options"], page=a.page))
+    return dict(id=q.id, items=out, notice=" ".join(notices))
 
 
 def grade(s, d, b):
