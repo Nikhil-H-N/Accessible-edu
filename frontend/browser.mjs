@@ -30,6 +30,17 @@ try {
   };
   let button = (name) =>
     p.getByRole("button", { name, exact: true }).first().click();
+  // Exercise the real voice matcher without requesting microphone permission.
+  const command = async (transcript) => {
+    await p.evaluate((text) => {
+      window.SpeechRecognition = class {
+        start() {
+          this.onresult({ results: [[{ transcript: text }]] });
+        }
+      };
+    }, transcript);
+    await button("Voice commands");
+  };
   await p.goto(url);
   await p.waitForSelector("h1");
   await shot("landing");
@@ -63,10 +74,26 @@ try {
   await p.setInputFiles("input[type=file]", "../sample.pdf");
   await p.fill('input[placeholder*="Computer"]', "Computer Networks");
   await button("Upload and analyse");
-  await p.getByText("Uploaded successfully", { exact: false }).waitFor({ timeout: 40000 });
+  await p
+    .getByText("Uploaded successfully", { exact: false })
+    .waitFor({ timeout: 40000 });
   await button("Go to My library");
   await button("Overview");
   await shot("overview");
+  await button("Practice");
+  assert.equal(await p.locator('aside a[href="/quiz"]').isVisible(), false);
+  await p.keyboard.press("Control+k");
+  await p.locator(".finder input:focus").waitFor();
+  await p.keyboard.type("quiz");
+  await p.keyboard.press("Enter");
+  await p.waitForURL("**/quiz");
+  await p.locator('aside a[href="/quiz"][aria-current]').waitFor();
+  await p.keyboard.press("Meta+k");
+  await p.locator(".finder input:focus").waitFor();
+  await p.keyboard.press("ArrowDown");
+  await p.keyboard.press("Enter");
+  await p.waitForURL("**/library");
+  await button("Practice");
   let go = async (name) => {
     await p.locator('aside a[href="/' + name + '"]').click();
     if (name === "study") {
@@ -84,9 +111,16 @@ try {
     }
     await shot(name);
   };
-  await go("quiz");
-  await button("Start assessment");
+  await command("Open assessments.");
+  await p.waitForURL("**/quiz");
+  await shot("quiz");
+  await command("Start quiz");
   await p.waitForSelector(".option");
+  await command("Select option one");
+  assert.equal(
+    await p.locator(".option").first().getAttribute("aria-pressed"),
+    "true",
+  );
   await shot("question");
   for (let i = 0; i < 3; i++) {
     let question = await p.locator(".paper h3").innerText();
@@ -123,11 +157,33 @@ try {
     await go(n);
   for (let width of [390, 820]) {
     await p.setViewportSize({ width, height: 900 });
+    await button("More");
+    await p.locator("dialog[open] aside").waitFor();
+    await p.keyboard.press("Escape");
+    await p.locator(".bottom-bar a[href='/dashboard']").click();
+    await p.waitForURL("**/dashboard");
     for (let n of ["study", "dashboard", "progress", "quiz"]) {
       await p.goto(url + "/" + n + (n === "study" ? "?read=1" : ""));
       await p.waitForSelector(".workspace article");
       await shot(n + "-" + width);
     }
+  }
+  await button("Accessibility settings");
+  const size = p.locator("dialog[open] input[type=range]").first();
+  await size.press("Home");
+  for (let i = 14; i < 22; i++) await size.press("ArrowRight");
+  await p.getByLabel("High contrast").check();
+  await p.keyboard.press("Escape");
+  assert.equal(
+    await p.locator("html").evaluate((el) => getComputedStyle(el).fontSize),
+    "22px",
+  );
+  await p.locator("body.high").waitFor();
+  await command("Open dashboard");
+  await p.waitForURL("**/dashboard");
+  for (let width of [390, 820, 1440]) {
+    await p.setViewportSize({ width, height: 960 });
+    await shot("dashboard-high-" + width);
   }
   assert.deepEqual(errors, []);
 } finally {

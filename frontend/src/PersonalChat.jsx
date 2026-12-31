@@ -3,7 +3,6 @@ import {
   ArrowUpRight,
   ChevronDown,
   Send,
-  Sparkles,
   Trash2,
   SlidersHorizontal,
 } from "lucide-react";
@@ -110,9 +109,6 @@ export function PersonalChat() {
         {loading && <p>Loading chat…</p>}
         {!loading && !turns.length && !pending && (
           <div className="chat-intro">
-            <span className="chat-spark">
-              <Sparkles size={22} />
-            </span>
             <h3>Hi, {first}!</h3>
             <p>
               {goal
@@ -172,7 +168,7 @@ export function PersonalChat() {
               aria-expanded={suggest}
               onClick={() => setSuggest(!suggest)}
             >
-              <Sparkles /> Suggestions
+              Suggestions
             </button>
             <button
               title="Clear chat"

@@ -2,16 +2,16 @@
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background: #f8fafc;
-  color: #152238;
+  background: var(--bg);
+  color: var(--text);
   overflow-x: clip;
 }
 .account-page header {
   height: 4.25rem;
   min-height: 4.25rem;
   padding: 0.5rem clamp(1.1rem, 4vw, 3rem);
-  background: #ffffff;
-  border-bottom: 1px solid #e2e8f0;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -23,19 +23,19 @@
   align-items: center;
   gap: 0.45rem;
   padding: 0.45rem 0.85rem;
-  border: 1px solid #dbe3ef;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #ffffff;
-  color: #334155;
+  background: var(--surface);
+  color: var(--link-text);
   font-weight: 600;
   font-size: 0.88rem;
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 .account-page header .account-access:hover {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-  color: #1e3a8a;
+  background: var(--tint);
+  border-color: var(--field);
+  color: var(--link-text);
   text-decoration: none;
 }
 
@@ -51,35 +51,16 @@
 
 /* Left brand panel */
 .account-brand {
-  position: relative;
-  inset: auto;
   width: auto;
   min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: clamp(2rem, 5vw, 4rem) clamp(1.75rem, 4.5vw, 3.75rem);
-  background:
-    radial-gradient(circle at 85% 15%, rgba(96, 165, 250, 0.28), transparent 46%),
-    radial-gradient(circle at 12% 88%, rgba(56, 189, 248, 0.16), transparent 42%),
-    linear-gradient(155deg, #1e3a8a 0%, #2344ad 52%, #284ed1 100%);
-  color: #ffffff;
+  background: var(--tint);
   overflow: hidden;
 }
-.account-brand::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.06) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.06) 1px, transparent 1px);
-  background-size: 36px 36px;
-  mask-image: radial-gradient(ellipse at 50% 45%, #000 35%, transparent 82%);
-  pointer-events: none;
-}
 .account-brand-inner {
-  position: relative;
-  z-index: 1;
   width: min(100%, 30rem);
   display: flex;
   flex-direction: column;
@@ -92,25 +73,27 @@
   align-self: flex-start;
   padding: 0.35rem 0.8rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #eff6ff;
+  background: var(--surface);
+  border: 1px solid var(--border);
   font-size: 0.82rem;
   font-weight: 650;
   letter-spacing: 0.01em;
+}
+.account-brand svg,
+.account-access svg,
+.password-toggle svg {
+  color: var(--accent);
 }
 .account-brand h2 {
   margin: 0;
   font-size: clamp(1.9rem, 3vw, 2.55rem);
   line-height: 1.15;
   letter-spacing: -0.03em;
-  color: #ffffff;
 }
 .account-lead {
   margin: -0.35rem 0 0;
   font-size: 1rem;
   line-height: 1.55;
-  color: rgba(239, 246, 255, 0.9);
   max-width: 40ch;
 }
 .account-features {
@@ -132,32 +115,28 @@
   border-radius: 10px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.14);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #dbeafe;
+  background: var(--surface);
+  border: 1px solid var(--border);
   margin-top: 0.1rem;
 }
 .account-features strong {
   display: block;
   font-size: 0.94rem;
   font-weight: 650;
-  color: #ffffff;
   margin-bottom: 0.15rem;
 }
 .account-features li div span {
   display: block;
   font-size: 0.86rem;
   line-height: 1.45;
-  color: rgba(226, 238, 255, 0.86);
 }
 
 .account-preview {
   margin-top: 0.4rem;
   padding: 1rem 1.1rem;
   border-radius: 14px;
-  background: rgba(15, 29, 70, 0.36);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  backdrop-filter: blur(8px);
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 .account-preview-top {
   display: flex;
@@ -173,24 +152,20 @@
   gap: 0.35rem;
   padding: 0.22rem 0.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.18);
-  color: #ffffff;
+  background: var(--selected);
   font-size: 0.78rem;
   font-weight: 650;
 }
 .account-preview-top small {
   font-size: 0.75rem;
-  color: rgba(219, 234, 254, 0.84);
   font-weight: 500;
 }
 .account-preview p {
   margin: 0;
   font-size: 0.88rem;
   line-height: 1.6;
-  color: rgba(241, 245, 249, 0.95);
 }
 .account-preview p strong {
-  color: #fde68a;
   font-weight: 650;
 }
 
@@ -200,18 +175,18 @@
   align-items: center;
   justify-content: center;
   padding: clamp(1.5rem, 4vw, 3.5rem) clamp(1.1rem, 3vw, 2.5rem);
-  background: #f8fafc;
+  background: var(--bg);
 }
 .account-page .account-card {
   width: min(100%, 420px);
   margin: 0;
   padding: clamp(1.6rem, 3.5vw, 2.35rem);
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
+  background: var(--surface);
+  border: 1px solid var(--border);
   border-radius: 18px;
   box-shadow:
-    0 10px 30px -12px rgba(15, 23, 42, 0.1),
-    0 2px 6px -2px rgba(15, 23, 42, 0.04);
+    0 10px 30px -12px rgb(18 36 31 / 0.1),
+    0 2px 6px -2px rgb(18 36 31 / 0.04);
   display: grid;
   gap: 1.15rem;
 }
@@ -227,13 +202,11 @@
   line-height: 1.2;
   letter-spacing: -0.03em;
   margin: 0;
-  color: #0f172a;
 }
 .account-subtext {
   margin: 0;
   font-size: 0.93rem;
   line-height: 1.45;
-  color: #475569;
 }
 .account-field {
   display: grid;
@@ -244,7 +217,6 @@
   font-size: 0.89rem;
   font-weight: 600;
   margin: 0;
-  color: #1e293b;
 }
 .password-label {
   display: flex;
@@ -260,35 +232,34 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #1e40af;
+  color: var(--link-text);
   font-weight: 600;
   font-size: 0.82rem;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease;
 }
 .account-page .password-toggle:hover {
-  background: #eff6ff;
-  color: #1e3a8a;
+  background: var(--tint);
+  color: var(--link-text);
   text-decoration: none;
 }
 .account-page input {
   width: 100%;
   margin: 0;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--field);
   border-radius: 10px;
   padding: 0.7rem 0.88rem;
   font-size: 0.96rem;
-  background: #ffffff;
-  color: #0f172a;
+  background: var(--surface);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .account-page input:hover {
-  border-color: #94a3b8;
+  border-color: var(--accent);
 }
 body:not(.high) .account-page input:focus {
-  border-color: #2563eb;
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .account-page p {
   font-size: 0.9rem;
@@ -296,7 +267,6 @@ body:not(.high) .account-page input:focus {
 }
 .account-page #password-hint {
   font-size: 0.82rem;
-  color: #64748b;
   margin-top: 0.15rem;
 }
 .account-page [role="alert"] {
@@ -304,7 +274,7 @@ body:not(.high) .account-page input:focus {
   border-radius: 10px;
   background: #fef2f2;
   border: 1px solid #fecaca;
-  color: #b91c1c;
+  color: var(--danger);
   font-size: 0.88rem;
   font-weight: 500;
 }
@@ -315,16 +285,13 @@ body:not(.high) .account-page input:focus {
   border-radius: 10px;
   font-size: 0.96rem;
   font-weight: 650;
-  background: #2247c2;
-  color: #ffffff;
   border: 1px solid transparent;
   cursor: pointer;
   transform: none;
   transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
 }
 .account-page .primary:hover:not(:disabled) {
-  background: #1e3a8a;
-  box-shadow: 0 6px 16px -6px rgba(30, 58, 138, 0.45);
+  box-shadow: 0 6px 16px -6px rgb(18 36 31 / 0.28);
 }
 .account-page .primary:active:not(:disabled) {
   transform: translateY(1px);
@@ -335,15 +302,16 @@ body:not(.high) .account-page input:focus {
 }
 .account-switch {
   text-align: center;
-  color: #475569;
   font-size: 0.9rem;
 }
 .account-switch a {
-  color: #1e40af;
   font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-underline-offset: 0.15em;
 }
 .account-switch a:hover {
-  text-decoration: underline;
+  text-decoration-thickness: 2px;
 }
 
 /* Mobile: compact top brand banner above form card */
@@ -402,29 +370,8 @@ body:not(.high) .account-page input:focus {
   background: #000000;
   border-bottom: 1px solid #ffffff;
 }
-.high .account-brand::before {
-  display: none;
-}
-.high .account-page h1,
-.high .account-page label,
-.high .account-subtext,
-.high .account-switch,
-.high .account-page #password-hint,
-.high .account-brand p,
-.high .account-features li div span {
-  color: #ffffff;
-}
-.high .account-page .password-toggle,
-.high .account-switch a {
-  color: #ffe56b;
-}
-.high .account-page .primary {
-  background: #ffe56b;
-  color: #000000;
-  border-color: #ffe56b;
-}
 .high .account-page [role="alert"] {
-  background: #000000;
-  color: #ffe56b;
-  border-color: #ffe56b;
+  background: var(--surface);
+  color: var(--accent);
+  border-color: var(--accent);
 }

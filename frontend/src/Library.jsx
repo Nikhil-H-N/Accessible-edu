@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
 import {
   ArrowRight,
+  ChevronRight,
+  FileText,
   UploadCloud,
   Star,
   Trash2,
@@ -11,7 +13,8 @@ import {
   X,
 } from "lucide-react";
 import { useApp, api, date, percent } from "./common";
-import { Art } from "./Public";
+import { Link } from "react-router-dom";
+import { links } from "./Navigation";
 let lastUploadedId = null;
 
 function LibraryPicker() {
@@ -252,6 +255,105 @@ export function Upload({ study = false }) {
     </article>
   );
 }
+const studyTools = [
+  ["tutor", "AI tutor", "Ask a question about your notes."],
+  ["quiz", "Quiz", "Test what you remember."],
+  ["diagram", "Diagrams", "Explore a diagram step by step."],
+  ["glossary", "Glossary", "Look up terms and practise definitions."],
+  ["videos", "Videos", "Watch a lesson on your topic."],
+  ["revision", "Revision", "Review topics that are due."],
+];
+
+function TopicCoverage() {
+  const { d } = useApp();
+  const assessed = new Set(d.mastery.map((item) => item.topic));
+  const count = d.concepts.filter((topic) => assessed.has(topic.id)).length;
+  const total = d.concepts.length;
+  return (
+    <section className="resume-progress" aria-label="Study progress">
+      <div className="row spread">
+        <strong id="coverage-label">Topics assessed</strong>
+        <b>
+          {count} of {total}
+        </b>
+      </div>
+      <progress aria-labelledby="coverage-label" value={count} max={total} />
+      <div className="row spread">
+        <small>
+          {d.results.length
+            ? "Latest score · " + d.results.at(-1).info.score + "%"
+            : "No quizzes yet"}
+        </small>
+        <Link to="/progress">
+          View progress <ArrowRight />
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function DashboardIntro() {
+  const { user, d, t, go } = useApp();
+  return (
+    <>
+      <section className="resume">
+        <div>
+          <h1>Continue learning</h1>
+          {t ? (
+            <>
+              <div className="source-line">
+                <FileText />
+                {d.title} · Page {t.page}
+              </div>
+              <h2>{t.title}</h2>
+              <p>{t.next}</p>
+              <div className="row">
+                <button className="primary" onClick={() => go("study", t)}>
+                  Continue learning <ArrowRight />
+                </button>
+                <button className="plain" onClick={() => go("study?chat=1")}>
+                  <MessagesSquare /> Personal chat
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>Welcome, {user.name.split(" ")[0]}!</h2>
+              <p>
+                Add your notes to start a lesson, ask questions or take a quiz.
+              </p>
+              <button className="primary" onClick={() => go("upload")}>
+                <UploadCloud /> Upload material
+              </button>
+            </>
+          )}
+        </div>
+        {t && <TopicCoverage />}
+      </section>
+      <section className="tool-list" aria-labelledby="tools-heading">
+        <h2 id="tools-heading">Study tools</h2>
+        <ul>
+          {studyTools.map(([id, name, detail]) => {
+            const Icon = links.find(([key]) => key === id)[2];
+            return (
+              <li key={id}>
+                <Link to={"/" + id}>
+                  <Icon />
+                  <span>
+                    {name}
+                    <small>{detail}</small>
+                  </span>
+                  <ChevronRight />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </>
+  );
+}
+
 export function Home({ library }) {
   let { user, d, t, go, run, load, refresh } = useApp(),
     [q, Q] = useState(""),
@@ -289,43 +391,18 @@ export function Home({ library }) {
   }
   return (
     <>
-      {!library && (
-        <section className="welcome">
-          <div>
-            <small>VIDYABRIDGE AI</small>
-            <h2>Hello, {user.name.split(" ")[0]}!</h2>
-            <p>
-              {user.profile["Learning goal"] ||
-                "What would you like to learn today?"}
-            </p>
-            {t ? (
-              <>
-                <h3>{t.title}</h3>
-                <p>{t.next}</p>
-                <button className="primary" onClick={() => go("study", t)}>
-                  Continue learning <ArrowRight />
-                </button>
-              </>
-            ) : (
-              <p>1. Upload notes → 2. Take a quiz → 3. Get your study plan</p>
-            )}
-            {t && (
-              <button onClick={() => go("study?chat=1")}>
-                <MessagesSquare /> Personal chat
-              </button>
-            )}
-          </div>
-          <Art />
-        </section>
-      )}
+      {!library && <DashboardIntro />}
       {!user.docs.length ? (
         <Upload />
       ) : (
         <>
-          <div className="row spread">
-            <h3>{library ? "Bookshelf" : "Recent material"}</h3>
-            <button className="primary" onClick={() => go("upload")}>
-              Upload material
+          <div className="row spread shelf-heading">
+            <h2>{library ? "Bookshelf" : "Recent material"}</h2>
+            <button
+              className={library ? "primary" : "plain"}
+              onClick={() => go("upload")}
+            >
+              <UploadCloud /> Upload material
             </button>
           </div>
           {library && (
@@ -354,13 +431,21 @@ export function Home({ library }) {
               </button>
             </div>
           )}
-          <div className={list ? "" : "gridbooks"}>
+          <div
+            className={
+              !library ? "recent-list" : list ? "book-list" : "gridbooks"
+            }
+          >
             {docs.map((x) => (
               <article
                 key={x.id}
-                className={list || docs.length === 1 ? "row" : ""}
+                className={
+                  list || !library || docs.length === 1
+                    ? "document row"
+                    : "document"
+                }
               >
-                {x.stage === "Ready" && (
+                {library && x.stage === "Ready" && (
                   <div className="cover">
                     <img
                       alt=""
@@ -393,7 +478,7 @@ export function Home({ library }) {
                       aria-label="Bookmark"
                       onClick={() => edit(x, { star: !x.star })}
                     >
-                      <Star fill={x.star ? "gold" : "none"} />
+                      <Star fill={x.star ? "currentColor" : "none"} />
                     </button>
                     <button
                       aria-label="Rename"
@@ -441,6 +526,9 @@ export function Home({ library }) {
       {!library && t && (
         <article>
           <h3>Today’s study plan · {d.title}</h3>
+          {user.profile["Learning goal"] && (
+            <p>Your goal · {user.profile["Learning goal"]}</p>
+          )}
           <Plan />
           {d.results.length > 0 && (
             <button onClick={() => go("progress")}>

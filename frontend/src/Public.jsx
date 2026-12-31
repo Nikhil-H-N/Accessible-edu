@@ -14,12 +14,22 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useApp, api, Read, modes } from "./common";
-export function Logo() {
+export function WorkspaceLogo() {
   return (
     <Link className="logo" to="/">
-      <span>
-        <BookOpen strokeWidth={2.6} />
-      </span>
+      <svg className="brand-mark" viewBox="0 0 36 32" aria-hidden="true">
+        <path
+          fill="currentColor"
+          d="M1 5c6 0 11 2 15 6v18C12 25 7 23 1 23Zm34 0c-6 0-11 2-15 6v18c4-4 9-6 15-6Z"
+        />
+        <path fill="var(--brand-detail)" d="M10 1h5l3 4 3-4h5l-8 9Z" />
+        <path
+          fill="none"
+          stroke="var(--surface)"
+          strokeWidth="2.4"
+          d="M1 19Q9 18 18 24Q27 18 35 19"
+        />
+      </svg>
       VidyaBridge AI
     </Link>
   );
@@ -28,7 +38,7 @@ export function PublicNav() {
   let { access } = useApp();
   return (
     <header className="wrap">
-      <Logo />
+      <WorkspaceLogo />
       <nav>
         <a href="/#demo">How it works</a>
         <a href="/#practice">Exam practice</a>
@@ -56,7 +66,7 @@ export function Art() {
         <span>
           <BookOpen /> Example lesson
         </span>
-        <b>Computer Networks</b>
+        <b>Computer networks</b>
       </div>
       <div className="hero-card-body">
         <div className="hero-card-icon">
@@ -68,7 +78,7 @@ export function Art() {
           ಕಳುಹಿಸುತ್ತದೆ.
         </p>
         <div className="hero-card-divider" />
-        <small>ENGLISH DEFINITION</small>
+        <small>English definition</small>
         <p>
           A <strong>router</strong> forwards data packets between computer
           networks.
@@ -90,7 +100,7 @@ export function Landing() {
       <section className="hero wrap">
         <div>
           <div className="eyebrow">
-            <GraduationCap /> PERSONALISED LEARNING
+            <GraduationCap /> Personalised learning
           </div>
           <h1>
             Your textbooks,
@@ -114,10 +124,10 @@ export function Landing() {
         </div>
         <Art />
       </section>
-      <section className="blueband" id="demo">
+      <section className="lesson-demo" id="demo">
         <div className="wrap">
           <center>
-            <small>TRY IT YOURSELF</small>
+            <small>Try it yourself</small>
             <h2>One concept, three ways to learn</h2>
           </center>
           <div className="pair">
@@ -198,7 +208,7 @@ export function Landing() {
         </article>
       </section>
       <footer className="wrap">
-        <Logo />
+        <WorkspaceLogo />
         <Link to="/signup">Start studying →</Link>
       </footer>
     </>
@@ -232,7 +242,7 @@ export function Auth({ signup }) {
   return (
     <div className="account-page">
       <header>
-        <Logo />
+        <WorkspaceLogo />
         <button
           type="button"
           className="account-access"
@@ -468,7 +478,7 @@ export function Profile({ wizard = false }) {
         {wizard && <progress max="5" value={i + 1} />}
       </div>
       <div className="stack">
-        {wizard && <small>STEP {i + 1} OF 5</small>}
+        {wizard && <small>Step {i + 1} of 5</small>}
         <h2>{wizard ? pages[i] : "Personal details"}</h2>
         {(wizard ? fields[i] || [] : fields.flat()).map((k) => (
           <label key={k}>

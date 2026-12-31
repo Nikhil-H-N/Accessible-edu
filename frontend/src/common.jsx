@@ -50,6 +50,9 @@ export function MicButton({ set, kn = false, title = "Dictate" }) {
   let app = useApp();
   return (
     <button
+      className="mic-button"
+      aria-label={title}
+      title={title}
       onClick={() => {
         let S = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!S)
@@ -57,12 +60,13 @@ export function MicButton({ set, kn = false, title = "Dictate" }) {
         let r = new S();
         r.lang = kn ? "kn-IN" : "en-IN";
         r.onresult = (e) => set(e.results[0][0].transcript);
-        r.onerror = () => app?.notify?.("Check microphone access or try again.");
+        r.onerror = () =>
+          app?.notify?.("Check microphone access or try again.");
         r.start();
       }}
     >
       <Mic />
-      {title}
+      <span>{title}</span>
     </button>
   );
 }
@@ -101,6 +105,34 @@ export const date = (n) =>
     year: "numeric",
   });
 export const percent = (p) => Math.round(p * 100) + "%";
+export function ProgressRing({ value, due = 0 }) {
+  return (
+    <svg viewBox="0 0 100 100" fill="none" strokeWidth="9" aria-hidden="true">
+      <g transform="rotate(-90 50 50)">
+        <circle cx="50" cy="50" r="45" stroke="var(--track)" />
+        {due > 0 && (
+          <circle
+            cx="50"
+            cy="50"
+            r="45"
+            pathLength="100"
+            stroke="var(--review)"
+            strokeDasharray={value + " 100"}
+          />
+        )}
+        <circle
+          cx="50"
+          cy="50"
+          r="45"
+          pathLength="100"
+          stroke="var(--progress)"
+          strokeDasharray={Math.max(0, value - due) + " 100"}
+        />
+      </g>
+    </svg>
+  );
+}
+
 export function Source({ n }) {
   let { d, go } = useApp();
   return d.pdf ? (

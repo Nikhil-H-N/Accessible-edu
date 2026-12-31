@@ -7,57 +7,25 @@ import {
   useLocation,
   useNavigate,
 } from "react-router-dom";
-import {
-  LayoutDashboard,
-  Library,
-  CloudUpload,
-  BookOpen,
-  MessagesSquare,
-  Workflow,
-  Languages,
-  Video,
-  ListChecks,
-  PenLine,
-  History,
-  ChartNoAxesCombined,
-  User,
-  Accessibility,
-  Settings,
-  LogOut,
-  Menu,
-  X,
-} from "lucide-react";
+import { Accessibility, Menu, X } from "lucide-react";
+import { Sidebar, BottomBar, ToolFinder, links } from "./Navigation";
 import { motion, MotionConfig } from "framer-motion";
 import { Context, api, MicButton, speak, MaterialSelect } from "./common";
-import { Logo, Landing, PublicNav, Auth, Profile, Controls } from "./Public";
+import { WorkspaceLogo, Landing, PublicNav, Auth, Profile, Controls } from "./Public";
 import { Home, Upload, Overview } from "./Library";
 import { Study, Glossary, Visual, Videos } from "./Study";
 import { Assessment, Coach, Revision } from "./Practice";
 import { Progress } from "./Progress";
 import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/newsreader";
+import "@fontsource/atkinson-hyperlegible/400.css";
+import "@fontsource/atkinson-hyperlegible/700.css";
 import "@fontsource/noto-sans-kannada";
 import "./styles.css";
 import "./study.css";
 import "./progress.css";
 import "./account.css";
-let links = [
-  ["dashboard", "Dashboard", LayoutDashboard, "Workspace"],
-  ["library", "My library", Library],
-  ["upload", "Upload material", CloudUpload],
-  ["study", "Study space", BookOpen, "Learn"],
-  ["tutor", "AI tutor", MessagesSquare],
-  ["diagram", "Diagram explorer", Workflow],
-  ["glossary", "Technical glossary", Languages],
-  ["videos", "Video learning", Video],
-  ["quiz", "Assessments", ListChecks, "Practice"],
-  ["coach", "Exam coach", PenLine],
-  ["revision", "Revision", History],
-  ["progress", "Progress and analytics", ChartNoAxesCombined, "Insights"],
-  ["profile", "Profile", User, "Account"],
-  ["accessibility", "Accessibility", Accessibility],
-  ["settings", "Settings", Settings],
-];
+const narrow = window.matchMedia("(width < 900px)");
 function App() {
   let nav = useNavigate(),
     loc = useLocation(),
@@ -66,7 +34,8 @@ function App() {
     [d, D] = useState(null),
     [busy, B] = useState(false),
     [error, E] = useState(""),
-    [open, O] = useState(innerWidth > 900),
+    [compact, setCompact] = useState(narrow.matches),
+    [open, O] = useState(!narrow.matches),
     [prefs, P] = useState(JSON.parse(localStorage.prefs || "{}")),
     modal = useRef(),
     [tid, T] = useState(),
@@ -74,9 +43,9 @@ function App() {
     [mode, M] = useState("Simple English"),
     [clearModal, setClearModal] = useState(false);
   useEffect(() => {
-    const narrow = window.matchMedia("(max-width: 900px)");
     const collapse = () => {
-      if (narrow.matches) O(false);
+      setCompact(narrow.matches);
+      O(!narrow.matches);
     };
     narrow.addEventListener("change", collapse);
     return () => narrow.removeEventListener("change", collapse);
@@ -136,7 +105,7 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
     if (page !== "study" && page !== "tutor") setTutorMessage(null);
-    if (innerWidth <= 900) O(false);
+    if (narrow.matches) O(false);
     E("");
     if (loc.hash)
       setTimeout(() => document.querySelector(loc.hash)?.scrollIntoView(), 80);
@@ -330,53 +299,43 @@ function App() {
       ) : !user.profile.done ? (
         <main id="main" className="wrap">
           <header>
-            <Logo />
+            <WorkspaceLogo />
             <button onClick={access}>Accessibility</button>
           </header>
           <Profile wizard />
         </main>
       ) : (
         <div className={"shell " + (open ? "shown" : "")}>
-          {open && (
-            <aside>
-              <div className="row">
-                <Logo />
-                <button aria-label="Close sidebar" onClick={() => O(false)}>
-                  <X />
-                </button>
-              </div>
-              {links.map(([k, n, I, g]) => (
-                <React.Fragment key={k}>
-                  {g && <small>{g}</small>}
-                  <Link
-                    aria-current={
-                      (page || "dashboard") === k ? "page" : undefined
-                    }
-                    to={"/" + k}
-                  >
-                    <I />
-                    {n}
-                  </Link>
-                </React.Fragment>
-              ))}
-              <button onClick={logout}>
-                <LogOut />
-                Sign out
-              </button>
-            </aside>
-          )}
+          <Sidebar
+            page={page || "dashboard"}
+            compact={compact}
+            open={open}
+            close={() => O(false)}
+            logout={logout}
+          />
           <div className="body">
-            <header>
-              <button aria-label="Toggle navigation" onClick={() => O(!open)}>
-                <Menu />
-              </button>
+            <header className="topbar">
+              {!compact && (
+                <button
+                  aria-label="Toggle navigation"
+                  aria-expanded={open}
+                  onClick={() => O(!open)}
+                >
+                  <Menu />
+                </button>
+              )}
               <strong>{page ? title : "Dashboard"}</strong>
+              <ToolFinder />
               <div className="row">
                 <MicButton title="Voice commands" set={voice} />
                 <button aria-label="Accessibility settings" onClick={access}>
                   <Accessibility />
                 </button>
-                <Link className="avatar" to="/profile">
+                <Link
+                  className="avatar"
+                  aria-label={"Profile for " + user.name}
+                  to="/profile"
+                >
                   {user.name[0]}
                 </Link>
               </div>
@@ -386,6 +345,8 @@ function App() {
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               id="main"
+              tabIndex={-1}
+              aria-label={page ? title : "Dashboard"}
               className="workspace"
             >
               {page && page !== "dashboard" && !tools[page] && <h2>{title}</h2>}
@@ -414,9 +375,16 @@ function App() {
                 ))}
             </motion.main>
           </div>
+          {compact && (
+            <BottomBar
+              page={page || "dashboard"}
+              open={open}
+              show={() => O(true)}
+            />
+          )}
         </div>
       )}
-      <dialog ref={modal}>
+      <dialog ref={modal} aria-label="Accessibility">
         <button onClick={() => modal.current.close()}>
           <X />
           Close

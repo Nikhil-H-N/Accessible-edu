@@ -20,7 +20,14 @@ import {
   Target,
   X,
 } from "lucide-react";
-import { useApp, MaterialSelect, Read, date, percent } from "./common";
+import {
+  useApp,
+  MaterialSelect,
+  Read,
+  ProgressRing,
+  date,
+  percent,
+} from "./common";
 
 function Metric({ icon: Icon, title, value, detail }) {
   return (
@@ -49,7 +56,7 @@ function ScoreTrend({ attempts }) {
           Take a short assessment on this material. Your score, topic accuracy
           and review dates will appear here.
         </p>
-        <button onClick={() => go("quiz")}>
+        <button className="primary" onClick={() => go("quiz")}>
           Take your first assessment <ArrowRight />
         </button>
       </article>
@@ -76,15 +83,9 @@ function ScoreTrend({ attempts }) {
             data={data}
             margin={{ top: 14, right: 18, left: 0, bottom: 2 }}
           >
-            <defs>
-              <linearGradient id="score-fill" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#4168df" stopOpacity={0.24} />
-                <stop offset="100%" stopColor="#4168df" stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
             <CartesianGrid
               strokeDasharray="4 4"
-              stroke="#dfe6f1"
+              stroke="var(--border)"
               vertical={false}
             />
             <XAxis
@@ -99,11 +100,16 @@ function ScoreTrend({ attempts }) {
               domain={[0, 100]}
               ticks={[0, 25, 50, 75, 100]}
               tickFormatter={(v) => v + "%"}
-              width={46}
+              width={58}
               tickLine={false}
               axisLine={false}
             />
             <Tooltip
+              contentStyle={{
+                background: "var(--surface)",
+                borderColor: "var(--border)",
+              }}
+              itemStyle={{ color: "var(--text)" }}
               labelFormatter={(n, rows) =>
                 "Attempt " + n + " · " + (rows[0]?.payload.day || "")
               }
@@ -112,12 +118,12 @@ function ScoreTrend({ attempts }) {
             <Area
               dataKey="score"
               type="linear"
-              stroke="#3156cf"
+              stroke="var(--progress)"
               strokeWidth={3}
-              fill="url(#score-fill)"
+              fill="var(--progress-fill)"
               dot={
                 data.length <= 20
-                  ? { r: 4, fill: "white", strokeWidth: 3 }
+                  ? { r: 4, fill: "var(--surface)", strokeWidth: 3 }
                   : false
               }
               isAnimationActive={false}
@@ -167,28 +173,20 @@ function Coverage({ topics }) {
   const tested = topics.filter((x) => x.state).length;
   const due = topics.filter((x) => x.due).length;
   const total = topics.length;
-  const upToDatePct = total > 0 ? percent((tested - due) / total) : "0%";
-  const testedPct = total > 0 ? percent(tested / total) : "0%";
   const segments = [
-    ["Up to date", tested - due, "#3156cf"],
-    ["Review due", due, "#ea9b35"],
-    ["Not assessed", total - tested, "#dfe6f1"],
+    ["Up to date", tested - due, "var(--progress)"],
+    ["Review due", due, "var(--review)"],
+    ["Not assessed", total - tested, "var(--track)"],
   ];
   return (
     <article className="coverage-panel">
       <h3>Topic coverage</h3>
       <div className="coverage-content">
-        <div
-          className="coverage-ring"
-          style={{
-            background:
-              "conic-gradient(#3156cf " +
-              upToDatePct +
-              ", #ea9b35 0 " +
-              testedPct +
-              ", #dfe6f1 0)",
-          }}
-        >
+        <div className="coverage-ring">
+          <ProgressRing
+            value={total > 0 ? (100 * tested) / total : 0}
+            due={total > 0 ? (100 * due) / total : 0}
+          />
           <div>
             <strong>
               {tested}/{total}

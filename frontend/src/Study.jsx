@@ -457,7 +457,7 @@ export function Study({ tutor = false }) {
                 </section>
               )}
               <div className="mode-row">
-                <small>EXPLANATION MODE</small>
+                <small>Explanation mode</small>
                 <div
                   className="segmented"
                   role="group"
@@ -467,6 +467,7 @@ export function Study({ tutor = false }) {
                     <button
                       type="button"
                       key={m}
+                      aria-pressed={mode === m}
                       className={mode === m ? "active" : ""}
                       onClick={() => M(m)}
                     >
@@ -603,7 +604,7 @@ export function Glossary() {
             </div>
           </article>
           <article className="yellow">
-            <small>FLASHCARD</small>
+            <small>Flashcard</small>
             <h2>{a.word}</h2>
             <div className="row">
               <Read text={a.word} />
@@ -667,7 +668,7 @@ export function Glossary() {
 }
 export function Graph({ nodes, edges, select }) {
   return (
-    <div style={{ height: 340, background: "#f1f6ff" }}>
+    <div className="concept-graph">
       <ReactFlow
         fitView
         nodes={nodes.map(([id, label, color], i) => ({
@@ -677,7 +678,11 @@ export function Graph({ nodes, edges, select }) {
             y: Math.floor(i / 3) * 130 + (i % 3) * 35,
           },
           data: { label },
-          style: { background: color || "white", color: "#13294b" },
+          style: {
+            background: color || "var(--surface)",
+            color: "var(--text)",
+            borderColor: "var(--field)",
+          },
         }))}
         edges={edges.map(([a, b, label], i) => ({
           id: String(i),
@@ -747,7 +752,7 @@ export function Visual() {
                     nodes={names.map((a) => [
                       a,
                       a,
-                      n.label === a ? "#ffd573" : "white",
+                      n.label === a ? "var(--tint)" : "var(--surface)",
                     ])}
                     edges={x.edges.map((e) => [
                       e.source,

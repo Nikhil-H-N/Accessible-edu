@@ -3,6 +3,7 @@ import {
   useApp,
   api,
   Read,
+  ProgressRing,
   Source,
   Select,
   MaterialSelect,
@@ -93,7 +94,7 @@ export function Assessment() {
       <>
         <section className="welcome">
           <div>
-            <small>YOUR RESULTS</small>
+            <small>Your results</small>
             <h2>
               {score}% · {rows.filter((x) => x.ok).length} of {rows.length}{" "}
               correct
@@ -104,12 +105,8 @@ export function Assessment() {
               <button onClick={() => R(null)}>New assessment</button>
             </div>
           </div>
-          <div
-            className="ring"
-            style={{
-              background: "conic-gradient(#2956d6 " + score + "%,white 0)",
-            }}
-          >
+          <div className="ring">
+            <ProgressRing value={score} />
             <b>{score}%</b>
           </div>
         </section>
@@ -190,7 +187,7 @@ export function Assessment() {
         )}
         <div className="row spread">
           <small>
-            QUESTION {i + 1} OF {count}
+            Question {i + 1} of {count}
           </small>
           {+config.minutes > 0 && (
             <Timer minutes={+config.minutes} done={submit} />
@@ -327,11 +324,18 @@ export function Assessment() {
             </button>
           )}
         </div>
-        {d.results.map((r) => (
-          <button key={r.id} onClick={() => R(r)}>
-            {date(r.at)} · {r.info.score}%
-          </button>
-        ))}
+        {d.results.length > 0 && (
+          <section className="previous-attempts">
+            <h3>Previous attempts</h3>
+            <div className="row">
+              {d.results.map((r) => (
+                <button key={r.id} onClick={() => R(r)}>
+                  {date(r.at)} · {r.info.score}%
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </article>
     </>
   );
@@ -519,7 +523,7 @@ export function Revision() {
           .map((x) => (
             <div className="line" key={x.id}>
               <small>
-                {x.info.due < Date.now() / 1000 ? "DUE NOW" : date(x.info.due)}
+                {x.info.due < Date.now() / 1000 ? "Due now" : date(x.info.due)}
               </small>
               <h3>{topic(x.topic).title}</h3>
               <p>{percent(m(topic(x.topic)).p)} estimated mastery</p>
