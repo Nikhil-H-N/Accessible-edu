@@ -249,8 +249,6 @@ def valid_item(item, kannada):
         return (
             bool(_KANNADA_RE.search(item.question))
             and bool(_KANNADA_RE.search(item.reason))
-            and any(_KANNADA_RE.search(o) for o in options)
-            and all(_KANNADA_RE.search(o) or len(o.split()) <= 2 for o in options)
         )
     return True
 
@@ -294,7 +292,7 @@ def ask(role, payload, image=None, locks=()):
     options = {}
     if quiz_request:
         options["http_options"] = types.HttpOptions(
-            timeout=20000, retry_options=types.HttpRetryOptions(attempts=1)
+            timeout=45000, retry_options=types.HttpRetryOptions(attempts=1)
         )
     for attempt in range(1 if quiz_request else 3):
         try:
@@ -378,8 +376,21 @@ def ask(role, payload, image=None, locks=()):
             items = x.items if isinstance(x, QuizBatch) else [x]
             expected = len(payload["targets"]) if isinstance(x, QuizBatch) else 1
             if len({item.question.strip().casefold() for item in items}) != expected or len(items) != expected:
+                log.warning(
+                    "Gemini quiz count/duplicate check failed role=%s mode=%s expected=%d got=%d",
+                    role,
+                    mode,
+                    expected,
+                    len(items),
+                )
                 continue
             if not all(valid_item(item, is_kannada) for item in items):
+                log.warning(
+                    "Gemini quiz item validation failed role=%s mode=%s count=%d",
+                    role,
+                    mode,
+                    len(items),
+                )
                 continue
         return x.model_dump()
     if role == "ocr":

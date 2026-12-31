@@ -1,7 +1,9 @@
-import random, re, os, httpx
+import logging, random, re, os, httpx
 from .db import *
 from .agents import ask, key, HTTPException, rank
 from .ml import trace
+
+log = logging.getLogger(__name__)
 
 
 _META_LINE_RE = re.compile(
@@ -104,6 +106,13 @@ def quiz(s, d, t, b):
         except HTTPException as exc:
             if exc.status_code not in (502, 503):
                 raise
+            log.warning(
+                "AI quiz generation failed mode=%s count=%d status=%d detail=%s; falling back to English keyword practice",
+                b.get("mode", "Simple English"),
+                count,
+                exc.status_code,
+                exc.detail,
+            )
             notices.append("AI questions were unavailable. Using English keyword practice.")
     if not pairs:
         pairs = keyword_items(targets, pages, count)
