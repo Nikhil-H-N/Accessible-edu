@@ -424,7 +424,7 @@ function App() {
       {(busy ||
         (d && d.stage && d.stage !== "Ready" && !d.stage.startsWith("Error")) ||
         error) && (
-        <div className="toast" role="alert">
+        <div className={error ? "toast" : "toast working"} role="alert">
           {error || "Working…"}
           {error && (
             <button aria-label="Dismiss" onClick={() => E("")}>

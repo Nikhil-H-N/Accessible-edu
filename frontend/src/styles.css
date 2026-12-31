@@ -605,6 +605,28 @@ body:has(dialog[open], .modal-backdrop) {
   width: max-content;
   max-width: 94vw;
 }
+.toast.working {
+  animation: toast-fade 4s ease-in-out forwards;
+  pointer-events: none;
+}
+@keyframes toast-fade {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  10% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+}
 .toast button {
   margin-left: 1rem;
 }
