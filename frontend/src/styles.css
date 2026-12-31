@@ -1,21 +1,23 @@
 @import "tailwindcss";
 :root {
-  --bg: #f5f7f6;
-  --surface: #ffffff;
-  --text: #000;
+  --bg: #f1f5f2;
+  --surface: #f9fbf9;
+  --surface-soft: #e9f0ec;
+  --chip-border: #c7d6cd;
+  --text: #101c17;
   --toast-bg: #1f2b2e;
-  --muted: var(--text);
-  --icon: #56666a;
+  --muted: #2c3d36;
+  --icon: #4e615b;
   --link-text: var(--text);
   --accent: #2f6b5e;
-  --border: #dde4e1;
+  --border: #d5e0d9;
   --accent-hover: #174e36;
   --tint: #e2efe9;
   --primary: #165c42;
   --primary-hover: #104731;
-  --selected: #d8eedf;
-  --selected-text: var(--text);
-  --selected-border: #428362;
+  --selected: #dcebe3;
+  --selected-text: #0e3a28;
+  --selected-border: #3d7b5c;
   --brand: #913845;
   --brand-detail: #cb8a1c;
   --profile: #ffda54;
@@ -38,6 +40,8 @@
   color-scheme: dark;
   --bg: #090909;
   --surface: #090909;
+  --surface-soft: #090909;
+  --chip-border: var(--border);
   --text: #fff;
   --toast-bg: var(--text);
   --muted: #fff;
@@ -428,6 +432,13 @@ summary {
   color: var(--link-text);
   font-weight: 700;
 }
+.pair > article {
+  margin-block: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 1.25rem;
+}
 .note,
 .yellow {
   border-left: 3px solid var(--accent);
@@ -606,25 +617,16 @@ body:has(dialog[open], .modal-backdrop) {
   max-width: 94vw;
 }
 .toast.working {
-  animation: toast-fade 4s ease-in-out forwards;
+  animation: toast-fade 4s ease-in-out infinite;
   pointer-events: none;
 }
 @keyframes toast-fade {
-  0% {
-    opacity: 0;
-    transform: translate(-50%, 6px);
-  }
-  10% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  80% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
+  0%,
   100% {
-    opacity: 0;
-    transform: translate(-50%, 6px);
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
   }
 }
 .toast button {
@@ -655,9 +657,13 @@ aside .row {
   min-height: var(--bar-height);
   gap: 0.25rem;
   padding-inline-start: 0.5rem;
+  flex-wrap: nowrap;
+  justify-content: space-between;
 }
 aside .logo {
-  font-size: 1.15rem;
+  flex: 1;
+  min-width: 0;
+  font-size: 1.08rem;
   justify-content: start;
 }
 aside button,
@@ -1127,9 +1133,11 @@ kbd {
   gap: 1rem;
 }
 .toolbar-card {
-  border-bottom: 1px solid var(--border);
-  padding-bottom: 1.25rem;
-  margin-bottom: 1.5rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--card-radius);
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.25rem;
 }
 .toolbar-fields {
   flex: 1 1 20rem;
@@ -1162,6 +1170,10 @@ kbd {
 }
 .chip-row {
   margin: 0.65rem 0;
+}
+.chip-row button:not(.active):not(.primary) {
+  background: var(--surface-soft);
+  border-color: var(--chip-border);
 }
 .tutor-history > button {
   display: block;
