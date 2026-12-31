@@ -366,6 +366,16 @@ export function Home({ library }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [delDoc]);
+  const hasProcessing = user.docs.some(
+    (x) => x.stage && x.stage !== "Ready" && !x.stage.startsWith("Error"),
+  );
+  useEffect(() => {
+    if (!hasProcessing) return;
+    const id = setInterval(() => {
+      refresh().catch(() => {});
+    }, 3500);
+    return () => clearInterval(id);
+  }, [hasProcessing]);
   let docs = user.docs.filter(
     (x) =>
       x.title.toLowerCase().includes(q.toLowerCase()) &&
