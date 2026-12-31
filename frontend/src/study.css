@@ -1,16 +1,22 @@
+.body:has(.study-layout) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: 100dvh;
+}
 .workspace:has(.study-layout) {
-  padding: 1.2rem clamp(1rem, 2.5vw, 2.5rem) calc(1.2rem + var(--bottom-space));
+  --study-space: min(1.2rem, 2dvh);
+  min-height: 0;
+  margin-block: 0;
+  padding: var(--study-space) clamp(1rem, 2.5vw, 2.5rem)
+    calc(var(--study-space) + var(--bottom-space));
   max-width: 1520px;
 }
 .study-layout {
-  container: study / inline-size;
+  container: study / size;
   display: flex;
   flex-direction: column;
-  gap: 1.15rem;
-  height: max(
-    39rem,
-    calc(100dvh - var(--bar-height) - var(--bottom-space) - 2.4rem)
-  );
+  gap: var(--study-space);
+  height: 100%;
 }
 .study-tools,
 .study-material,
@@ -172,7 +178,9 @@
 }
 .reading-body,
 .topic-slot {
+  min-height: 0;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   scrollbar-width: thin;
   flex: 1;
   padding: clamp(1.4rem, 3cqi, 3rem);
@@ -242,10 +250,11 @@
 .chat-slot .personal-chat {
   height: 100%;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 .personal-chat .personal-log {
   flex: 1;
-  min-height: 9rem;
+  min-height: 5rem;
   max-height: none;
   margin-top: 0.4rem;
 }
@@ -384,6 +393,28 @@
   }
   .chat-prompts button {
     padding-block: 0.55rem;
+  }
+}
+@container study (max-height: 34rem) {
+  .study-panes > article {
+    --inset: 0.45rem;
+  }
+  .reading-tools,
+  .topic-pager,
+  .chat > .study-switch {
+    min-height: 0;
+    padding-block: 0.2rem;
+    flex-shrink: 0;
+  }
+  .chat-utilities {
+    margin-block: 0;
+  }
+  .chat-composer {
+    padding: 0.35rem;
+  }
+  .chat-composer textarea {
+    height: 2.5rem;
+    min-height: 2.5rem;
   }
 }
 @container study (max-width: 54rem) {
